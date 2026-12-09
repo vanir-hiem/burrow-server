@@ -14,3 +14,9 @@ Rules:
 - Only read from sources: no uploads, edits or deletes anywhere. Be polite: one request at a time, `politeDelayMs` between calls, the `contact` in the User-Agent.
 - No torrent or peer-to-peer downloading.
 - Secrets (the ntfy topic) only through `config.setSecrets()` / `config.secret()`.
+
+Dashboard (`src/dashboard/`):
+- New actions are POST routes in `server.js` behind the existing Host, Origin, token and JSON checks; never add a GET that changes anything.
+- The page (`public/app.js`) builds every element with `h()` and `textContent`. No `innerHTML` or string-built HTML (a test greps for it). Only https links.
+- Never put absolute paths in API responses (they can contain a user name); the summary shows the data folder's name only.
+- Schema changes go in `MIGRATIONS` in `src/catalog.js`, never by editing an existing step; add a test that opens the previous version.

@@ -1,0 +1,168 @@
+'use strict';
+// The dashboard: a small web server on this computer for looking after the archive.
+//   GET  /                      the page (public/)
+//   GET  /api/summary           storage, problems, watchlists, recent runs, how many need review or failed
+//   GET  /api/items?…           filtered list (status, watchlist, review=pending|cleared|withdrawn, q, limit, offset)
+//   GET  /api/items/<id>        one item: record, files with checksums, history
+//   POST /api/items/<id>/review {decision: cleared|withdrawn, by, note}
+//   POST /api/items/<id>/retry  {by}
+//   POST /api/watchlists/<id>/run
+//
+// Safety, because a page on any website can try to talk to a server on your computer:
+//  - It listens on 127.0.0.1 unless told otherwise.
+//  - Every request must name this server in its Host header (stops DNS-rebinding tricks).
+//  - Every change (POST) needs the token printed into the page at load time and a same-origin Origin header,
+//    so another site can't make changes even if it guesses the address.
+//  - Responses are JSON or the page's own files; source text is shown with textContent, never as HTML.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { withDefaults, runWatchlist, archiveRoot } = require('../runner');
+const { freeBytes } = require('../download');
+const { atomic } = require('burrow-core');
+
+const PUBLIC = path.join(__dirname, 'public');
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
+const CSP = "default-src 'self'; img-src 'self' https://archive.org https://*.archive.org https://i.ytimg.com https://*.ytimg.com; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+const SECURITY_HEADERS = { 'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', 'Cache-Control': 'no-store' };
+
+function nextDue(ctx, w) {
+  const last = ctx.catalog.lastRun(w.id);
+  return last ? last.finished + w.everyHours * 3600e3 : null;
+}
+
+function summary(ctx) {
+  const root = archiveRoot(ctx), free = freeBytes(fs.existsSync(root) ? root : ctx.dir);
+  const counts = ctx.catalog.counts();
+  const failed = Object.values(counts).reduce((a, c) => a + (c.failed || 0), 0);
+  return {
+    name: path.basename(ctx.dir), // never the full path: it can contain a user name
+    contact: ctx.config.get().contact ? 'set' : 'missing',
+    size: ctx.catalog.size(), freeBytes: free, minFreeGB: ctx.config.get().minFreeGB,
+    problems: ctx.notify.getProblems().map(p => ({ title: p.title, message: p.message, since: p.since })),
+    running: ctx.lock?.busy || null,
+    review: ctx.catalog.reviewCount(), failed,
+    watchlists: (ctx.config.get().watchlists || []).map(withDefaults).map(w => ({
+      id: w.id, name: w.name || w.id, enabled: w.enabled, type: w.source.type,
+      where: w.source.type === 'youtube' ? `YouTube channel ${w.source.channel}` : `Internet Archive: ${w.source.query}`,
+      keywords: w.include, exclude: w.exclude, after: w.after || null, before: w.before || null, everyHours: w.everyHours,
+      keeps: w.source.type === 'youtube' ? (w.download && w.rightsConfirmed ? 'video (rights confirmed)' : 'record only') : w.copy,
+      counts: counts[w.id] || {}, lastRun: ctx.catalog.lastRun(w.id), nextDue: nextDue(ctx, w),
+    })),
+    runs: ctx.catalog.runs(8),
+  };
+}
+
+// The review goes in the catalogue and, for stored items, into item.json beside the files.
+function recordReview(ctx, id, { decision, by, note }) {
+  const row = ctx.catalog.review(id, decision, by, note);
+  const files = ctx.catalog.files(id);
+  if (row.status === 'stored' && files.length) {
+    const side = path.join(archiveRoot(ctx), path.dirname(files[0].path), 'item.json');
+    try {
+      const j = JSON.parse(fs.readFileSync(side, 'utf8'));
+      j.review = { decision: row.review, by: row.review_by, at: new Date(row.review_at).toISOString(), note: row.review_note || '' };
+      atomic.atomicWrite(side, `${JSON.stringify(j, null, 2)}\n`);
+    } catch (e) { ctx.errlog.record(`item.json review ${id}`, e); }
+  }
+  return row;
+}
+
+function createDashboard(ctx, { host = '127.0.0.1', port = 8420, log = () => {} } = {}) {
+  const token = crypto.randomBytes(24).toString('base64url');
+  let allowedHosts = new Set();
+
+  const send = (res, code, body, headers = {}) => {
+    const isJson = typeof body !== 'string' && !Buffer.isBuffer(body);
+    res.writeHead(code, { ...SECURITY_HEADERS, ...(isJson ? { 'Content-Type': 'application/json; charset=utf-8' } : {}), ...headers });
+    res.end(isJson ? JSON.stringify(body) : body);
+  };
+  const readBody = (req) => new Promise((resolve, reject) => {
+    let n = 0; const parts = [];
+    req.on('data', (c) => { n += c.length; if (n > 16384) { reject(new Error('Too much data')); req.destroy(); } else parts.push(c); });
+    req.on('end', () => { try { resolve(parts.length ? JSON.parse(Buffer.concat(parts).toString('utf8')) : {}); } catch { reject(new Error('Not JSON')); } });
+    req.on('error', reject);
+  });
+
+  async function handle(req, res) {
+    if (!allowedHosts.has(String(req.headers.host || '').toLowerCase())) return send(res, 421, { ok: false, msg: 'Unknown host' });
+    const u = new URL(req.url, 'http://local');
+    const parts = u.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+
+    if (req.method === 'POST') {
+      const origin = req.headers.origin;
+      if (!origin || !allowedHosts.has(origin.replace(/^https?:\/\//, '').toLowerCase())) return send(res, 403, { ok: false, msg: 'Changes are only accepted from this dashboard.' });
+      const t = String(req.headers['x-burrow-token'] || '');
+      if (t.length !== token.length || !crypto.timingSafeEqual(Buffer.from(t), Buffer.from(token))) return send(res, 403, { ok: false, msg: 'Reload the dashboard and try again.' });
+      if (!String(req.headers['content-type'] || '').startsWith('application/json')) return send(res, 415, { ok: false, msg: 'JSON only' });
+      let body; try { body = await readBody(req); } catch (e) { return send(res, 400, { ok: false, msg: e.message }); }
+      try {
+        if (parts[0] === 'api' && parts[1] === 'items' && parts[2] && parts[3] === 'review') {
+          const row = recordReview(ctx, parts[2], { decision: body.decision, by: body.by, note: body.note });
+          log(`review ${parts[2]}: ${row.review} by ${row.review_by}`);
+          return send(res, 200, { ok: true, item: row });
+        }
+        if (parts[0] === 'api' && parts[1] === 'items' && parts[2] && parts[3] === 'retry') {
+          const ok = ctx.catalog.retry(parts[2], body.by);
+          return send(res, ok ? 200 : 409, ok ? { ok: true, msg: 'Back in the queue for the next run.' } : { ok: false, msg: 'Only failed items can be retried.' });
+        }
+        if (parts[0] === 'api' && parts[1] === 'watchlists' && parts[2] && parts[3] === 'run') {
+          const w = (ctx.config.get().watchlists || []).find(x => x.id === parts[2]);
+          if (!w) return send(res, 404, { ok: false, msg: 'No such watchlist.' });
+          const waiting = !!ctx.lock?.busy;
+          runWatchlist(ctx, w, { log: (l) => log(`  ${l}`) })
+            .then((r) => log(`run ${w.id} from the dashboard: ${r.counts.new} new, ${r.counts.stored} stored`))
+            .catch((e) => { ctx.errlog.record(`watchlist ${w.id}`, e); log(`run ${w.id} failed: ${e.message}`); });
+          return send(res, 202, { ok: true, msg: waiting ? `Queued: it starts when ${ctx.lock.busy} finishes.` : 'Started.' });
+        }
+      } catch (e) { return send(res, 400, { ok: false, msg: e.message }); }
+      return send(res, 404, { ok: false, msg: 'Not found' });
+    }
+
+    if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { ok: false, msg: 'Method not allowed' });
+    if (parts[0] === 'api') {
+      if (parts[1] === 'summary') return send(res, 200, summary(ctx));
+      if (parts[1] === 'items' && parts[2]) {
+        const item = ctx.catalog.get(parts[2]); if (!item) return send(res, 404, { ok: false, msg: 'No such item.' });
+        const { plan, ...rest } = item;
+        return send(res, 200, { ...rest, matched: JSON.parse(item.matched || '[]'), files: ctx.catalog.files(item.id), history: ctx.catalog.events(item.id) });
+      }
+      if (parts[1] === 'items') {
+        const p = Object.fromEntries(['status', 'watchlist', 'review', 'q', 'limit', 'offset'].map(k => [k, u.searchParams.get(k) || undefined]));
+        return send(res, 200, ctx.catalog.list(p));
+      }
+      return send(res, 404, { ok: false, msg: 'Not found' });
+    }
+    // Static files: only names in public/, no paths.
+    const name = u.pathname === '/' ? 'index.html' : parts.length === 1 ? parts[0] : null;
+    if (!name || !/^[\w.-]+$/.test(name) || !TYPES[path.extname(name)]) return send(res, 404, 'Not found', { 'Content-Type': 'text/plain' });
+    const file = path.join(PUBLIC, name);
+    if (!fs.existsSync(file)) return send(res, 404, 'Not found', { 'Content-Type': 'text/plain' });
+    let body = fs.readFileSync(file);
+    if (name === 'index.html') body = Buffer.from(body.toString('utf8').replace('__TOKEN__', token));
+    return send(res, 200, body, { 'Content-Type': TYPES[path.extname(name)] });
+  }
+
+  const server = http.createServer((req, res) => {
+    handle(req, res).catch((e) => { ctx.errlog.record('dashboard', e); try { send(res, 500, { ok: false, msg: 'Something went wrong; see Recent problems.' }); } catch { /* already sent */ } });
+  });
+
+  return {
+    token,
+    listen() {
+      return new Promise((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(port, host, () => {
+          const p = server.address().port;
+          const names = host === '127.0.0.1' || host === 'localhost' ? ['127.0.0.1', 'localhost'] : [host];
+          allowedHosts = new Set(names.map(h => `${h}:${p}`.toLowerCase()));
+          resolve({ url: `http://${names[0]}:${p}/`, port: p });
+        });
+      });
+    },
+    close: () => new Promise(r => { server.closeAllConnections?.(); server.close(() => r()); }),
+  };
+}
+
+module.exports = { createDashboard, summary, recordReview };

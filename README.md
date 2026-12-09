@@ -10,7 +10,7 @@ historical societies, university special collections, research labs, and persona
 
 | | |
 | --- | --- |
-| **Status** | 0.1.0, first milestone. Runs from the command line; a web dashboard is next ([roadmap](docs/roadmap.md)) |
+| **Status** | 0.2.0: watch, select, keep, run on its own, and a dashboard for rights review ([roadmap](docs/roadmap.md)) |
 | **Stack** | Node.js 22+, built-in SQLite, [burrow-core](https://github.com/vanir-hiem/burrow-core) for settings, encrypted secrets and alerts. No other dependencies |
 | **Sources** | Internet Archive (search, metadata, files with MD5/SHA-1), YouTube channel feeds |
 | **My role** | Product owner: problem, requirements, design decisions, acceptance. Built by directing Claude Code (see [How this was built](#how-this-was-built)) |
@@ -64,11 +64,33 @@ node bin/burrow-server.js add-ia texas-home-movies "collection:prelinger AND tex
 node bin/burrow-server.js check texas-home-movies     # dry run: what it would keep, and why
 node bin/burrow-server.js run texas-home-movies       # keep the first two
 node bin/burrow-server.js status
-node bin/burrow-server.js start                       # keep going on its own
+node bin/burrow-server.js start                       # keep going on its own; dashboard at http://127.0.0.1:8420
 ```
 
 `--contact` goes in the User-Agent of every request, so the sites you archive from can reach you. A full settings
 file with both kinds of watchlist is in [examples/settings.example.json](examples/settings.example.json).
+
+## The dashboard
+
+`burrow-server start` also serves a dashboard at http://127.0.0.1:8420 (or run `burrow-server dashboard` on its own).
+
+![Dashboard: overview](docs/screenshots/dashboard-overview.png)
+
+- **Overview**: storage, free space, problems, each watchlist with its keywords, what it has kept and when it runs next, and **Run now**.
+- **Rights review**: everything kept, or about to be, whose source gives no rights statement, or one a person should read. A reviewer clears it ("rights are fine: keep") or withdraws it, with their name and a note. The decision goes in the catalogue's history and in the item's `item.json`. A withdrawn item is never downloaded; files already on disk are never deleted by the program.
+- **Items**: search and filter everything the archive has seen, including what it skipped and why. Each item opens to its record, files with checksums and verification, and full history.
+- **Failed**: downloads that failed three times, with **Retry**.
+
+![Dashboard: rights review](docs/screenshots/dashboard-review.png)
+
+**Safety.** A page on any website can try to talk to a server on your computer, so the dashboard:
+- listens on this computer only unless you give it a network address;
+- answers only requests addressed to its own name (this stops DNS-rebinding tricks);
+- needs a token printed into the page, plus a same-site JSON request, for every change;
+- sends a strict Content-Security-Policy;
+- shows source text only as text, and makes only `https` links clickable.
+
+The tests check each of these, and a browser check confirmed a title carrying an HTML injection stays inert.
 
 ## What you get on disk
 
@@ -77,7 +99,7 @@ archive-data/
   settings.json            watchlists and limits (no secrets)
   secrets.bin, secret.key  the ntfy topic, AES-256-GCM encrypted
   catalog.db               every item seen, every file kept, every run and event (SQLite)
-  status.json              last state, for a dashboard
+  status.json              last state, for monitoring
   archive/
     texas-home-movies/
       208464_Garcia_Collection_006195/
@@ -101,7 +123,7 @@ are in [docs/data-model.md](docs/data-model.md).
 npm test
 ```
 
-16 tests run offline against a local stand-in for archive.org and YouTube that can fail on purpose:
+24 tests run offline against a local stand-in for archive.org and YouTube that can fail on purpose:
 - a download that drops halfway and resumes;
 - a corrupted file that never becomes an archive file and gives up after three tries;
 - a restricted item whose file is never requested;
@@ -109,7 +131,11 @@ npm test
 - a stored file changed on disk, caught by `verify`;
 - a source that fails twice and raises one alert, then clears it;
 - YouTube staying catalogue-only until rights are confirmed;
-- the keyword, date, rights and file-choice rules.
+- the keyword, date, rights and file-choice rules;
+- the dashboard turning away other hosts, other sites and changes without its token;
+- a rights review recorded in the catalogue and in item.json;
+- a withdrawn item never downloading;
+- an old catalogue upgrading in place.
 
 CI runs them on Linux and Windows.
 

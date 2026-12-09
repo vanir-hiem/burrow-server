@@ -59,19 +59,33 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE INDEX IF NOT EXISTS events_item ON events(item_id);
 `;
-const VERSION = 1;
+// Schema changes, in order. A catalogue at version n runs migrations n+1 onward, each in one transaction.
+const MIGRATIONS = [
+  SCHEMA, // 1: items, files, runs, events
+  // 2 (0.2.0): a person's rights review. review is null (not reviewed), 'cleared' or 'withdrawn'.
+  `ALTER TABLE items ADD COLUMN review TEXT;
+   ALTER TABLE items ADD COLUMN review_by TEXT;
+   ALTER TABLE items ADD COLUMN review_at INTEGER;
+   ALTER TABLE items ADD COLUMN review_note TEXT;`,
+];
+const VERSION = MIGRATIONS.length;
 const STATUSES = ['skipped', 'catalogued', 'restricted', 'queued', 'stored', 'failed'];
+const REVIEWS = ['cleared', 'withdrawn'];
 const MAX_TRIES = 3;
 // Only these can be raised by another watchlist; restricted, stored and failed are final.
 const RANK = { skipped: 0, catalogued: 1, queued: 2 };
+// Kept or about to be kept, with rights a person should look at.
+const NEEDS_REVIEW = "review IS NULL AND rights_status IN ('not-stated', 'stated') AND status IN ('queued', 'stored')";
 
 function openCatalog(file, { now = () => Date.now() } = {}) {
   const db = new DatabaseSync(file);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
-  db.exec(SCHEMA);
   const v = db.prepare('PRAGMA user_version').get().user_version;
   if (v > VERSION) throw new Error(`catalog.db is from a newer burrow-server (schema ${v}); update burrow-server first.`);
-  if (v < VERSION) db.exec(`PRAGMA user_version = ${VERSION}`);
+  for (let i = v; i < VERSION; i++) {
+    db.exec('BEGIN');
+    try { db.exec(MIGRATIONS[i]); db.exec(`PRAGMA user_version = ${i + 1}`); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+  }
 
   const q = {
     get: db.prepare('SELECT * FROM items WHERE id = ?'),
@@ -81,7 +95,10 @@ function openCatalog(file, { now = () => Date.now() } = {}) {
     claim: db.prepare(`UPDATE items SET watchlist = :watchlist, rights = :rights, rights_status = :rights_status, matched = :matched, why = :why,
       status = :status, plan = :plan, tries = 0, error = NULL, updated_at = :t WHERE id = :id`),
     fail: db.prepare('UPDATE items SET tries = tries + 1, error = ?, updated_at = ?, status = CASE WHEN tries + 1 >= ? THEN \'failed\' ELSE \'queued\' END WHERE id = ? RETURNING status, tries'),
-    queued: db.prepare("SELECT * FROM items WHERE watchlist = ? AND status = 'queued' ORDER BY published DESC, found_at LIMIT ?"),
+    queued: db.prepare("SELECT * FROM items WHERE watchlist = ? AND status = 'queued' AND (review IS NULL OR review <> 'withdrawn') ORDER BY published DESC, found_at LIMIT ?"),
+    review: db.prepare('UPDATE items SET review = ?, review_by = ?, review_at = ?, review_note = ?, updated_at = ? WHERE id = ?'),
+    retry: db.prepare("UPDATE items SET status = 'queued', tries = 0, error = NULL, updated_at = ? WHERE id = ? AND status = 'failed'"),
+    reviewCount: db.prepare(`SELECT COUNT(*) AS n FROM items WHERE ${NEEDS_REVIEW}`),
     file: db.prepare(`INSERT INTO files (item_id, name, kind, path, size, md5, sha1, sha256, source_md5, source_sha1, stored_at, verified_at, verify_ok)
       VALUES (:item_id, :name, :kind, :path, :size, :md5, :sha1, :sha256, :source_md5, :source_sha1, :t, :t, 1)
       ON CONFLICT(item_id, name) DO UPDATE SET kind = excluded.kind, path = excluded.path, size = excluded.size, md5 = excluded.md5, sha1 = excluded.sha1,
@@ -158,8 +175,39 @@ function openCatalog(file, { now = () => Date.now() } = {}) {
       return out;
     },
     size: () => q.bytes.get(),
+    // A person's rights decision. Files are never deleted here; a withdrawn queued item is simply not downloaded.
+    review(id, decision, by, note = '') {
+      if (!REVIEWS.includes(decision)) throw new Error(`Review must be one of ${REVIEWS.join(', ')}`);
+      const who = String(by || '').trim().slice(0, 60);
+      if (!who) throw new Error('Say who is reviewing (a name or initials).');
+      if (!q.get.get(id)) throw new Error('No such item.');
+      q.review.run(decision, who, now(), String(note || '').slice(0, 500), now(), id);
+      event(id, `rights-${decision}`, `${who}${note ? `: ${String(note).slice(0, 500)}` : ''}`);
+      return q.get.get(id);
+    },
+    // A person asks for another go at a failed download.
+    retry(id, by) {
+      const r = q.retry.run(now(), id);
+      if (r.changes) event(id, 'retry', `by ${String(by || 'someone').slice(0, 60)}`);
+      return r.changes > 0;
+    },
+    reviewCount: () => q.reviewCount.get().n,
+    // Filtered list for the dashboard. Every value is bound, never pasted into the SQL.
+    list({ status, watchlist, review, q: text, limit = 50, offset = 0 } = {}) {
+      const where = [], args = {};
+      if (status) { where.push('status = :status'); args.status = String(status); }
+      if (watchlist) { where.push('watchlist = :watchlist'); args.watchlist = String(watchlist); }
+      if (review === 'pending') where.push(NEEDS_REVIEW);
+      else if (REVIEWS.includes(review)) { where.push('review = :review'); args.review = review; }
+      if (text) { where.push("(title LIKE :text ESCAPE '\\' OR description LIKE :text ESCAPE '\\' OR source_id LIKE :text ESCAPE '\\')"); args.text = `%${String(text).replace(/[\\%_]/g, (c) => `\\${c}`)}%`; }
+      const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
+      const total = db.prepare(`SELECT COUNT(*) AS n FROM items ${w}`).get(args).n;
+      const rows = db.prepare(`SELECT id, source, source_id, watchlist, title, creator, date, published, url, rights_status, why, matched, status, review, review_by, tries, error, updated_at
+        FROM items ${w} ORDER BY updated_at DESC LIMIT :limit OFFSET :offset`).all({ ...args, limit: Math.min(200, Math.max(1, +limit || 50)), offset: Math.max(0, +offset || 0) });
+      return { total, rows: rows.map(r => ({ ...r, matched: JSON.parse(r.matched || '[]') })) };
+    },
     close: () => db.close(),
   };
 }
 
-module.exports = { openCatalog, STATUSES, MAX_TRIES, SCHEMA };
+module.exports = { openCatalog, STATUSES, REVIEWS, MAX_TRIES, SCHEMA, VERSION };

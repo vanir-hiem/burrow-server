@@ -6,8 +6,8 @@ Each milestone ships on its own, with tests, and is tried against real sources b
 | --- | --- | --- | --- |
 | 1 | **Watch, select, keep** | Internet Archive and YouTube watchlists, keyword and date rules, rights status, catalogue, resumable checksummed downloads, `item.json`, `verify` | **Done (0.1.0)** |
 | 2 | **Runs on its own** | Scheduler, low-disk pause, failing-source alerts (ntfy), `status.json` | **Done (0.1.0)** |
-| 3 | **Dashboard** | A local web page: what's new, what needs a rights review, failures, storage; approve or reject items in review | Next |
-| 4 | **More sources** | Library of Congress (loc.gov JSON API), Wikimedia Commons, any RSS/Atom feed | |
+| 3 | **Dashboard** | A local web page: storage, problems, watchlists with Run now; a rights review queue (clear or withdraw, with name and note); search every item; retry failures | **Done (0.2.0)** |
+| 4 | **More sources** | Library of Congress (loc.gov JSON API), Wikimedia Commons, any RSS/Atom feed | Next |
 | 5 | **Real server setup** | Docker image and compose file, a Jellyfin library over `archive/` for viewing, run as a service on Windows and Linux, backups | |
 | 6 | **Preservation hand-off** | BagIt bags per item or collection, scheduled fixity checks with a report, export for Archivematica | |
 | 7 | **Pilot** | Run it for a month with one real organisation; a written pilot plan, success measures (items found, hours saved, rights issues caught), and their feedback in the README | |

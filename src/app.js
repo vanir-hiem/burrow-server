@@ -27,9 +27,21 @@ function openArchive(dir, { transports = [], endpoints, fetchImpl, runImpl } = {
   const catalog = openCatalog(path.join(d, 'catalog.db'));
   return {
     dir: d, config, store, errlog, http, notify, catalog, endpoints,
-    fetch: fetchImpl || fetch, run: runImpl || core.run,
+    fetch: fetchImpl || fetch, run: runImpl || core.run, lock: createLock(),
     close() { store.flush(); notify.stop(); catalog.close(); },
   };
 }
 
-module.exports = { openArchive, dataDir };
+// One job at a time per archive, in the order asked. lock.busy names the job running now (or null).
+function createLock() {
+  let tail = Promise.resolve();
+  const lock = (job, label = 'job') => {
+    const p = tail.then(() => { lock.busy = label; return job(); }).finally(() => { lock.busy = null; });
+    tail = p.catch(() => {});
+    return p;
+  };
+  lock.busy = null;
+  return lock;
+}
+
+module.exports = { openArchive, dataDir, createLock };

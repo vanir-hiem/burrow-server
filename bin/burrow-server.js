@@ -8,6 +8,7 @@ const { runWatchlist, verifyAll, validate, withDefaults, archiveRoot } = require
 const scheduler = require('../src/scheduler');
 const yt = require('../src/sources/youtube');
 const { ago } = require('burrow-core');
+const { createDashboard } = require('../src/dashboard/server');
 
 const HELP = `burrow-server: archive publicly available footage, automatically.
 
@@ -19,7 +20,9 @@ const HELP = `burrow-server: archive publicly available footage, automatically.
   burrow-server list                                   the watchlists
   burrow-server check <id>                             dry run: what would be kept, and why (writes nothing)
   burrow-server run [id]                               run one watchlist, or all, now
-  burrow-server start                                  keep running: each watchlist when due, with alerts
+  burrow-server start [--no-dashboard]                 keep running: each watchlist when due, with alerts, and the dashboard
+  burrow-server dashboard                              only the dashboard (rights review, items, failures)
+      dashboard options: --port 8420  --host 127.0.0.1 (this computer only; give this computer's LAN address to share it)
   burrow-server status                                 what's in the archive, last runs, problems
   burrow-server verify                                 re-check every stored file against its checksum
   burrow-server item <source:id>                       one item: its record, files and history
@@ -119,10 +122,21 @@ async function main() {
         scheduler.writeStatus(ctx);
         break;
       }
-      case 'start': {
-        console.log(`burrow-server running on ${ctx.dir}. Ctrl+C to stop (downloads resume next time).`);
-        const s = scheduler.start(ctx, { log: (l) => console.log(`${new Date().toISOString()}  ${l}`) });
-        await new Promise(res => { for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => { s.stop(); res(); }); });
+      case 'start':
+      case 'dashboard': {
+        const stamp = (l) => console.log(`${new Date().toISOString()}  ${l}`);
+        let dash = null;
+        if (cmd === 'dashboard' || !opt['no-dashboard']) {
+          const host = opt.host && opt.host !== true ? String(opt.host) : '127.0.0.1';
+          if (['0.0.0.0', '::', '*'].includes(host)) return fail('Give this computer\'s own address (e.g. 192.168.1.20) rather than 0.0.0.0, so the dashboard knows its name.');
+          dash = createDashboard(ctx, { host, port: opt.port && opt.port !== true ? Number(opt.port) : 8420, log: stamp });
+          try { const { url } = await dash.listen(); console.log(`Dashboard: ${url}${host === '127.0.0.1' ? ' (this computer only)' : ' (anyone on this network can open it)'}`); }
+          catch (e) { return fail(e.code === 'EADDRINUSE' ? 'That port is in use (is burrow-server already running?). Try --port 8421.' : e.message); }
+        }
+        const s = cmd === 'start' ? scheduler.start(ctx, { log: stamp }) : null;
+        console.log(cmd === 'start' ? `burrow-server running on ${ctx.dir}. Ctrl+C to stop (downloads resume next time).` : 'Ctrl+C to stop.');
+        await new Promise(res => { for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => { s?.stop(); res(); }); });
+        await dash?.close();
         console.log('Stopped.');
         break;
       }

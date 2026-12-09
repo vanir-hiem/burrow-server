@@ -17,6 +17,8 @@ erDiagram
     text why "the decision in words"
     text plan "files chosen to download (JSON)"
     int tries
+    text review "null | cleared | withdrawn (a person)"
+    text review_by_at_note "who, when, why"
   }
   files {
     text item_id FK
@@ -36,7 +38,7 @@ erDiagram
   events {
     int t
     text item_id
-    text action "found | skipped | claimed | stored | download-failed | verified | fixity-failed"
+    text action "found | skipped | claimed | stored | download-failed | retry | rights-cleared | rights-withdrawn | verified | fixity-failed"
     text detail
   }
 ```
@@ -63,6 +65,8 @@ Rules the code enforces:
 - **`restricted`, `stored` and `failed` are final** for automatic runs. A person decides what happens next.
 - **Skipped items are kept** with their reason, so "why isn't this in the archive?" has an answer.
 - **Files are only recorded once they pass their checks**; a `.part` file is never in the `files` table.
+- **A person's rights review sits beside the status, not in it.** Items kept or queued whose rights are *not stated* or *stated* wait for review. *Cleared* and *withdrawn* are recorded with who, when and a note, in the history and in `item.json`. A withdrawn queued item is never downloaded.
+- **Schema changes are migrations.** `catalog.db` carries its version (`PRAGMA user_version`); opening an older one upgrades it in place, one transaction per step (version 2 added the review columns). A newer one is refused rather than misread.
 - **Nothing is deleted.** `verify` marks a changed or missing file (`verify_ok = 0`, a `fixity-failed` event) and leaves the decision to a person.
 
 ## item.json (beside each stored item)

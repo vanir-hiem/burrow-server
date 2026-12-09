@@ -93,7 +93,13 @@ async function downloadItem(ctx, w, row) {
 }
 
 // dryRun: discover and decide, but write nothing and download nothing. Returns what would happen.
-async function runWatchlist(ctx, wIn, { dryRun = false, log = () => {} } = {}) {
+// Real runs take the archive's lock (ctx.lock), so the scheduler and the dashboard's Run now never overlap.
+function runWatchlist(ctx, wIn, opts = {}) {
+  if (opts.dryRun || !ctx.lock) return runOnce(ctx, wIn, opts);
+  return ctx.lock(() => runOnce(ctx, wIn, opts), wIn.id);
+}
+
+async function runOnce(ctx, wIn, { dryRun = false, log = () => {} } = {}) {
   const w = withDefaults(wIn);
   const problems = validate(w);
   if (problems.length) throw new Error(`Watchlist "${w.id}" needs fixing: ${problems.join('; ')}`);
