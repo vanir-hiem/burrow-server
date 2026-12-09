@@ -73,10 +73,8 @@ jobs:
           sudo ln -sf "$(command -v node)" /usr/local/bin/node
           sudo useradd --system --create-home --home-dir /srv/burrow burrow
           sudo cp -r . /srv/burrow/app && sudo chown -R burrow:burrow /srv/burrow
-          cd /srv/burrow   # the burrow user cannot read the runner's checkout folder
-          sudo -u burrow git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
-          cd /srv/burrow/app && sudo -u burrow env "PATH=$PATH" npm ci --omit=dev --ignore-scripts --no-audit --no-fund
-          sudo -u burrow node bin/burrow-server.js --dir /srv/burrow/data init --contact ci@example.org
+          # As the burrow user, in its own (private) home folder.
+          sudo -u burrow -H env "PATH=$PATH" sh -c 'cd /srv/burrow/app && git config --global url."https://github.com/".insteadOf "ssh://git@github.com/" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund && node bin/burrow-server.js --dir /srv/burrow/data init --contact ci@example.org'
           sudo cp deploy/burrow-server.service /etc/systemd/system/
           sudo systemd-analyze verify /etc/systemd/system/burrow-server.service
           sudo systemctl daemon-reload && sudo systemctl enable --now burrow-server
