@@ -11,6 +11,9 @@ const LABELS = { 'internet-archive': 'Internet Archive', youtube: 'YouTube', loc
 const x = (s) => String(s ?? '').replace(/[^\x09\x0a\x0d\x20-퟿-�]/gu, '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 const el = (name, v) => (v == null || v === '' ? '' : `  <${name}>${x(v)}</${name}>\n`);
+// Jellyfin splits a name at / and | (found with a real Jellyfin 10.11: "J. Stuart Blackton and/or Albert E. Smith"
+// became two people, "J. Stuart Blackton and" and "or Albert E. Smith"). Keep each credit one name.
+const credit = (c) => String(c).replace(/\s+and\/or\s+/gi, ' or ').replace(/\s*[/|]\s*/g, ', ');
 
 function nfo(row) {
   const year = (String(row.date || '').match(/^\d{4}/) || [])[0];
@@ -21,7 +24,7 @@ function nfo(row) {
     .filter(Boolean).join('\n\n');
   const tags = [...new Set([row.watchlist, ...JSON.parse(row.matched || '[]')])].filter(Boolean);
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<movie>\n${el('title', row.title)}${el('plot', plot)}${el('year', year)}${el('premiered', full)}`
-    + `${el('studio', LABELS[row.source] || row.source)}${row.creator ? row.creator.split(/;\s*/).slice(0, 5).map(c => el('credits', c)).join('') : ''}`
+    + `${el('studio', LABELS[row.source] || row.source)}${row.creator ? row.creator.split(/;\s*/).slice(0, 5).map(c => el('credits', credit(c))).join('') : ''}`
     + `${tags.map(t => el('tag', t)).join('')}  <uniqueid type="burrow" default="true">${x(row.id)}</uniqueid>\n</movie>\n`;
 }
 
@@ -33,6 +36,8 @@ function writeNfo(root, row, files) {
   if (!dir || !fs.existsSync(dir)) return null;
   const file = path.join(dir, 'movie.nfo');
   atomic.atomicWrite(file, nfo(row));
+  // The NFO is rebuilt from the catalogue whenever needed, so no backup copy is kept in the media folder.
+  fs.rmSync(`${file}.bak`, { force: true });
   return file;
 }
 

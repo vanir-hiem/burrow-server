@@ -10,7 +10,7 @@ historical societies, university special collections, research labs, and persona
 
 | | |
 | --- | --- |
-| **Status** | 0.6.0: five sources, a dashboard for rights review, a real server setup, preservation hand-off (BagIt for Archivematica, scheduled fixity checks), and a [pilot plan](docs/pilot-plan.md) with measures counted from the archive ([roadmap](docs/roadmap.md)) |
+| **Status** | 0.6.1: five sources, a dashboard for rights review, a real server setup, preservation hand-off (BagIt for Archivematica, scheduled fixity checks), and a [pilot plan](docs/pilot-plan.md) with measures counted from the archive ([roadmap](docs/roadmap.md)) |
 | **Stack** | Node.js 22+, built-in SQLite, [burrow-core](https://github.com/vanir-hiem/burrow-core) for settings, encrypted secrets and alerts. No other dependencies |
 | **Sources** | Internet Archive, YouTube, Library of Congress, Wikimedia Commons, any RSS/Atom feed ([details](#sources)) |
 | **My role** | Product owner: problem, requirements, design decisions, acceptance. Built by directing Claude Code (see [How this was built](#how-this-was-built)) |
@@ -128,7 +128,7 @@ docker compose up -d
 ```
 
 - **Dashboard:** http://localhost:8420. Inside a container it listens on every address, but answers only to the names listed in `BURROW_ALLOW_HOSTS` (by default `localhost:8420`), so the DNS-rebinding protection still holds. Both ports are published on this computer only. To share them on your network, see the comment at the top of compose.yaml.
-- **Jellyfin:** http://localhost:8096. Add a *Movies* library at `/media/archive`. The archive is mounted read-only, so Jellyfin can show it but never change it. Each stored item has a `movie.nfo` beside it, so Jellyfin shows the catalogue's title, description, year, source, keywords and rights instead of a file name. For items stored before 0.4.0, run `burrow-server jellyfin`.
+- **Jellyfin:** http://localhost:8096. Add a *Movies* library at `/media/archive`. The archive is mounted read-only, so Jellyfin can show it but never change it. Each stored item has a `movie.nfo` beside it, so Jellyfin shows the catalogue's title, description, year, source, keywords and rights instead of a file name. For items stored before 0.4.0, run `burrow-server jellyfin`. Tested with a real Jellyfin 10.11.1 on two stored films (Library of Congress and Wikimedia Commons): title, year, source, credits, keywords, provenance and rights all show. Jellyfin sometimes misses one item on a library's very first scan and shows its folder name; running *Scan library* once more picks it up.
 - **Health:** `GET /api/health` answers `{ ok, version, running }` and nothing about what's in the archive. Docker's `HEALTHCHECK` uses it.
 - **Backups:** `burrow-server backup <folder>` copies the catalogue while it keeps running, plus the settings and encrypted secrets, and checks the copy's integrity. The encryption key is left out unless you add `--with-key`. Footage isn't included: copy `archive/` with your usual tools and run `verify` on the copy.
 

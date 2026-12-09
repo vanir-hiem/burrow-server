@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.1 (2026-12-08): checked with a real Jellyfin
+- Tested against Jellyfin 10.11.1 (a throwaway instance on its own data folder) with two stored films: title, year, source, credits, keywords, the burrow id, provenance and rights all show.
+- Fixed: Jellyfin splits a name at / and |, so "J. Stuart Blackton and/or Albert E. Smith" became two people. Credits are now written as one name each ("... or ...", commas).
+- No movie.nfo.bak backups are left beside the videos; an NFO is rebuilt from the catalogue whenever needed.
+- README: if Jellyfin shows a folder name after a library's first scan, *Scan library* once more.
+
 ## 0.6.0 (2026-12-08): ready for a pilot
 - [docs/pilot-plan.md](docs/pilot-plan.md): four weeks with one organisation: who it suits, the schedule, the measures and what counts as success, feedback questions, and a short note to send. Written before a partner is found.
 - `burrow-server pilot-report [--since <date>] [--minutes-per-item <n>]`: items screened, kept and set aside; rights restrictions and decisions with the median wait; files stored; download failures; the last fixity check; bags handed off. All counted from the catalogue. Time saved appears only with the partner's own baseline, labelled as an estimate. Writes reports/pilot-<date>.md and .json.

@@ -48,6 +48,12 @@ test('jellyfin: a movie.nfo beside each stored item, valid XML, updated by a rig
 
   recordReview(ctx, 'internet-archive:dallas_parade', { decision: 'cleared', by: 'A. Archivist', note: '' });
   assert.match(fs.readFileSync(file, 'utf8'), /Rights review: cleared by A\. Archivist\./);
+  assert.ok(!fs.existsSync(`${file}.bak`), 'no backup copy left in the media folder');
+
+  // Jellyfin splits names at / and |, so each credit stays one name.
+  const credits = nfo({ id: 'x:1', source: 'commons', title: 't', creator: 'J. Stuart Blackton and/or Albert E. Smith; Edison / Vitagraph', matched: '[]' });
+  assert.match(credits, /<credits>J\. Stuart Blackton or Albert E\. Smith<\/credits>/);
+  assert.match(credits, /<credits>Edison, Vitagraph<\/credits>/);
 
   // Long rights text is cut in the NFO only.
   assert.match(nfo({ id: 'x:1', source: 'loc', title: 't', rights_status: 'stated', rights: 'r'.repeat(500), matched: '[]' }), /r{300}…\)/);
