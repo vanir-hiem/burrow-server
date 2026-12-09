@@ -58,7 +58,9 @@ jobs:
         working-directory: archivematica/hack
         env:
           ELASTICSEARCH_DISK_THRESHOLD_ENABLED: 'false'
+        # ClamAV prunes its weekly image tags (1.18.0 pins 1.4.3-57, now gone), so use the maintained 1.4 tag.
         run: |
+          printf 'services:\n  clamavd:\n    image: "clamav/clamav-debian:1.4"\n' > docker-compose.override.yml
           make create-volumes
           docker compose up -d mysql
           make build
