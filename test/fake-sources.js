@@ -9,7 +9,7 @@ const md5 = (b) => crypto.createHash('md5').update(b).digest('hex');
 const sha1 = (b) => crypto.createHash('sha1').update(b).digest('hex');
 
 function iaItem(id, { title, description = '', subject = [], date, publicdate, licenseurl, restricted = false, size = 50000, seed = 1, corrupt = false, privateVideo = false, video: real }) {
-  const video = real || bytes(size, seed), meta = Buffer.from(`<metadata><identifier>${id}</identifier></metadata>`);
+  const video = real || bytes(size, seed), meta = Buffer.from(`<?xml version="1.0" encoding="UTF-8"?>\n<metadata><identifier>${id}</identifier></metadata>\n`);
   const doc = { identifier: id, title, description, subject, date, publicdate, licenseurl, mediatype: 'movies', collection: ['test'] };
   const files = [
     { name: `${id}.mov`, source: 'original', format: 'QuickTime', size: String(size * 4), md5: 'x', sha1: 'y' },

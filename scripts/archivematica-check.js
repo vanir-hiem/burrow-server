@@ -9,8 +9,10 @@
 //   1. the bag passed Archivematica's own bag verification,
 //   2. every file in data/objects arrived unchanged (Archivematica's SHA-256 equals the one in our manifest),
 //   3. our Dublin Core (data/metadata/metadata.csv) became the AIP's descriptive metadata,
-//   4. our provenance record (item.json) is in the AIP, and
-//   5. a preservation copy of the footage was made.
+//   4. our provenance record (item.json) is in the AIP,
+//   5. the footage went through preservation planning (whether Archivematica makes a copy or keeps the original is
+//      its own format policy's call: as of 1.18 it keeps MPEG-4 as it is; the report says which), and
+//   6. no Archivematica job failed anywhere in the transfer or ingest.
 // Settings: AM_URL (http://127.0.0.1:62080), SS_URL (http://127.0.0.1:62081), AM_USER / AM_API_KEY (test / test,
 // the development defaults of Archivematica's Docker setup), AM_TIMEOUT_MIN (45).
 const fs = require('fs');
@@ -78,6 +80,8 @@ async function checkBag(rel, { bagsDir, seenAs, location, outDir }) {
   const bagJobs = jobs.filter(j => /bag/i.test(j.name));
   check('Archivematica verified the bag', bagJobs.length && bagJobs.every(j => j.status === 'COMPLETE'), bagJobs.map(j => `${j.name}: ${j.status}`).join('; ') || 'no bag job found');
   result.failedJobs = jobs.filter(j => j.status === 'FAILED').map(j => `${j.microservice}: ${j.name}`);
+  check('no Archivematica job failed', !result.failedJobs.length, result.failedJobs.join('; '));
+  const normalize = jobs.filter(j => j.name === 'Normalize for preservation');
 
   // The stored AIP and its METS file.
   let aip;
@@ -99,10 +103,14 @@ async function checkBag(rel, { bagsDir, seenAs, location, outDir }) {
   // 4. Provenance travels with it.
   check('item.json is in the AIP', /item\.json"/.test(mets));
 
-  // 5. Footage got a preservation copy.
+  // 5. Footage went through preservation planning: a copy if Archivematica's policy asks for one, else the original kept.
   const pres = mets.match(/<(?:\w+:)?fileGrp USE="preservation">([\s\S]*?)<\/(?:\w+:)?fileGrp>/)?.[1] || '';
-  const presFiles = [...pres.matchAll(/xlink:href="([^"]+)"/g)].map(m => m[1]);
-  check('preservation copy made', presFiles.length >= manifest.length, presFiles.map(f => path.basename(f)).join(', ') || 'none');
+  const presFiles = [...pres.matchAll(/xlink:href="([^"]+)"/g)].map(m => path.basename(m[1]));
+  const formats = [...mets.matchAll(/<(?:\w+:)?object\b[\s\S]*?<\/(?:\w+:)?object>/g)].map(m => ({
+    name: m[0].match(/<(?:\w+:)?originalName>[^<]*data\/objects\/([^<]+)</)?.[1], format: m[0].match(/<(?:\w+:)?formatName>([^<]+)</)?.[1] || 'unknown',
+  })).filter(o => o.name).map(o => `${o.name}: ${o.format}`);
+  check('preservation planning ran on the footage', normalize.length && normalize.every(j => j.status === 'COMPLETE'),
+    presFiles.length ? `preservation copy: ${presFiles.join(', ')}` : `original kept by Archivematica's format policy (${formats.join('; ') || 'format not recorded'})`);
   return result;
 }
 
