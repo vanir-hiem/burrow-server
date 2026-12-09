@@ -1,5 +1,5 @@
 'use strict';
-// 0.5.0, preservation hand-off: BagIt bags for Archivematica, and scheduled fixity checks with reports.
+// 0.5.0, preservation hand-off: BagIt bags for Archivematica, and scheduled fixity checks with reports. 0.6.0: the pilot report.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -10,6 +10,7 @@ const { openArchive } = require('../src/app');
 const { runWatchlist, archiveRoot } = require('../src/runner');
 const { bagItem, bagMany, validateBag } = require('../src/bagit');
 const { fixityDue, runFixity } = require('../src/fixity');
+const { pilotReport, writePilotReport } = require('../src/pilot');
 const scheduler = require('../src/scheduler');
 const { recordReview } = require('../src/dashboard/server');
 
@@ -74,6 +75,26 @@ test('bagit: a file that changed on disk is never bagged, and no half-made bag i
   const dest = tmp('bs-bags-');
   await assert.rejects(bagItem(ctx, 'internet-archive:dallas_open', dest), /has changed since it was stored/);
   assert.deepEqual(fs.readdirSync(path.join(dest, 'dallas')), [], 'nothing left behind');
+});
+
+test('pilot report: counted from the catalogue, with the time estimate only from a given baseline', async (t) => {
+  const ctx = await archive(t);
+  recordReview(ctx, 'internet-archive:dallas_withdrawn', { decision: 'withdrawn', by: 'A. Archivist', note: 'family asked' });
+  recordReview(ctx, 'internet-archive:dallas_unknown', { decision: 'cleared', by: 'A. Archivist' });
+  await bagMany(ctx, tmp('bs-bags-'));
+  const r = pilotReport(ctx);
+  assert.equal(r.runs, 1);
+  assert.equal(r.screened, 3);
+  assert.deepEqual([r.review.decided, r.review.cleared, r.review.withdrawn, r.review.waiting], [2, 1, 1, 0]);
+  assert.equal(r.bagged, 2, 'the open one and the cleared one');
+  assert.equal(r.estimate, null, 'no baseline, no estimate');
+  assert.ok(r.stored.files >= 2);
+
+  const w = writePilotReport(ctx, { minutesPerItem: 4 });
+  assert.equal(w.report.estimate.hoursOfScreening, 0.2, '3 items × 4 min');
+  assert.match(fs.readFileSync(w.file, 'utf8'), /2 rights decisions by people: 1 cleared, 1 withdrawn/);
+  assert.match(w.text, /^# Pilot report: Test Historical Society$/m);
+  assert.equal(pilotReport(ctx, { since: Date.now() + 1000, until: Date.now() + 2000 }).screened, 0, 'a period with nothing in it');
 });
 
 test('fixity: scheduled, reported, alerted, and cleared when fixed', async (t) => {

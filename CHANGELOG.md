@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0 (2026-12-08): ready for a pilot
+- [docs/pilot-plan.md](docs/pilot-plan.md): four weeks with one organisation: who it suits, the schedule, the measures and what counts as success, feedback questions, and a short note to send. Written before a partner is found.
+- `burrow-server pilot-report [--since <date>] [--minutes-per-item <n>]`: items screened, kept and set aside; rights restrictions and decisions with the median wait; files stored; download failures; the last fixity check; bags handed off. All counted from the catalogue. Time saved appears only with the partner's own baseline, labelled as an estimate. Writes reports/pilot-<date>.md and .json.
+- 38 tests (1 new).
+
 ## 0.5.0 (2026-12-08): preservation hand-off
 - `burrow-server bag <folder>`: one BagIt bag (RFC 8493) per item, laid out for Archivematica's "Unzipped bag" transfer: footage in data/objects, and Dublin Core metadata.csv, item.json and the source's record in data/metadata. SHA-256 and SHA-512 manifests, tag manifest, Payload-Oxum. `--watchlist`, `--item`, `--organisation`.
 - Only openly licensed or rights-cleared items are bagged (`--include-unreviewed` to override); withdrawn items never. Each file is checked against its stored SHA-256 first, so a changed file is refused. Bags are copies, appear whole or not at all, and never overwrite.

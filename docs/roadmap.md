@@ -10,7 +10,7 @@ Each milestone ships on its own, with tests, and is tried against real sources b
 | 4 | **More sources** | Library of Congress (loc.gov JSON API), Wikimedia Commons, any RSS/Atom feed; one shape for every source | **Done (0.3.0)** |
 | 5 | **Real server setup** | Docker image and compose file with Jellyfin (movie.nfo for every item), a systemd service, a Windows task, health check, backups | **Done (0.4.0)** |
 | 6 | **Preservation hand-off** | BagIt bags per item laid out for Archivematica (validated by LoC's bagit-python), rights-cleared items only; scheduled fixity checks with dated reports and alerts | **Done (0.5.0)** |
-| 7 | **Pilot** | Run it for a month with one real organisation; a written pilot plan, success measures (items found, hours saved, rights issues caught), and their feedback in the README | Next: needs a partner organisation |
+| 7 | **Pilot** | Run it for a month with one real organisation; a written pilot plan, success measures (items found, hours saved, rights issues caught), and their feedback in the README | Ready (0.6.0): [pilot plan](pilot-plan.md) and `pilot-report`. Next: a partner organisation |
 
 ## Not planned
 - Torrents or any peer-to-peer download.

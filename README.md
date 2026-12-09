@@ -10,7 +10,7 @@ historical societies, university special collections, research labs, and persona
 
 | | |
 | --- | --- |
-| **Status** | 0.5.0: five sources, a dashboard for rights review, a real server setup, and preservation hand-off (BagIt for Archivematica, scheduled fixity checks) ([roadmap](docs/roadmap.md)) |
+| **Status** | 0.6.0: five sources, a dashboard for rights review, a real server setup, preservation hand-off (BagIt for Archivematica, scheduled fixity checks), and a [pilot plan](docs/pilot-plan.md) with measures counted from the archive ([roadmap](docs/roadmap.md)) |
 | **Stack** | Node.js 22+, built-in SQLite, [burrow-core](https://github.com/vanir-hiem/burrow-core) for settings, encrypted secrets and alerts. No other dependencies |
 | **Sources** | Internet Archive, YouTube, Library of Congress, Wikimedia Commons, any RSS/Atom feed ([details](#sources)) |
 | **My role** | Product owner: problem, requirements, design decisions, acceptance. Built by directing Claude Code (see [How this was built](#how-this-was-built)) |
@@ -152,6 +152,16 @@ skipped  loc:00694277: rights not yet reviewed (clear it in the dashboard, or us
 ### Scheduled fixity checks
 Every 30 days (`fixityEveryDays`), `start` re-hashes every stored file against the checksum taken when it was stored, and writes `reports/fixity-<date>.txt` and `.json`. Anything changed or missing raises a problem with a phone alert, and the next clean check clears it. Nothing is deleted or repaired automatically: the report says what to restore. The dashboard shows the last result; `burrow-server verify --report` runs one now. On a new or upgraded archive, the first check comes 30 days after first start, so an archive with terabytes already on disk doesn't start re-hashing at once.
 
+## Pilot
+
+burrow-server is ready for its first real organisation. The [pilot plan](docs/pilot-plan.md) sets out four weeks with one archive, the measures, and what counts as success, written before a partner is found. The measures come from the archive itself:
+
+```
+burrow-server pilot-report --since 2027-01-11 --minutes-per-item 3
+```
+
+This counts items screened, kept and set aside, rights restrictions and decisions (with the median wait), files stored, download failures, the last fixity check and bags handed off, all from the catalogue's recorded runs and events. The one estimate, time saved, appears only when the partner gives their own minutes per item from a timed manual search, and is labelled as an estimate. It writes `reports/pilot-<date>.md` and `.json`.
+
 ## What you get on disk
 
 ```
@@ -160,7 +170,7 @@ archive-data/
   secrets.bin, secret.key  the ntfy topic, AES-256-GCM encrypted
   catalog.db               every item seen, every file kept, every run and event (SQLite)
   status.json              last state, for monitoring
-  reports/                 fixity-<date>.txt and .json from each scheduled check
+  reports/                 fixity-<date>.txt and .json from each scheduled check; pilot-<date>.md and .json
   archive/
     texas-home-movies/
       208464_Garcia_Collection_006195/
@@ -185,7 +195,7 @@ are in [docs/data-model.md](docs/data-model.md).
 npm test
 ```
 
-37 tests run offline against local stand-ins for archive.org, YouTube, loc.gov, Commons and a feed, which can fail on purpose:
+38 tests run offline against local stand-ins for archive.org, YouTube, loc.gov, Commons and a feed, which can fail on purpose:
 - a download that drops halfway and resumes;
 - a corrupted file that never becomes an archive file and gives up after three tries;
 - a restricted item whose file is never requested;

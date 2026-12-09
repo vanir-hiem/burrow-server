@@ -19,6 +19,8 @@ Rules:
 
 Preservation (`src/bagit.js`, `src/fixity.js`): bags are copies, made only from rights-cleared or open items, after checking each file's stored SHA-256; the CI bagit job validates them with bagit-python. Fixity never deletes or repairs; it reports and alerts.
 
+Pilot (`src/pilot.js`, docs/pilot-plan.md): every measure is counted from the catalogue; the only estimate (time saved) needs the partner's own baseline and is labelled as one. Don't add hand-entered numbers.
+
 Running as a server (`Dockerfile`, `compose.yaml`, `deploy/`): CI runs each for real (the docker and systemd jobs); keep them passing. The dashboard may listen on 0.0.0.0 only with an allow-host list, never without.
 
 Dashboard (`src/dashboard/`):

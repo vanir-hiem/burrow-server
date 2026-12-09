@@ -14,6 +14,7 @@ const { writeNfo } = require('../src/jellyfin');
 const { backup } = require('../src/backup');
 const { bagMany, validateBag } = require('../src/bagit');
 const { runFixity } = require('../src/fixity');
+const { writePilotReport } = require('../src/pilot');
 
 const HELP = `burrow-server: archive publicly available footage, automatically.
 
@@ -36,6 +37,8 @@ const HELP = `burrow-server: archive publicly available footage, automatically.
   burrow-server verify [--report]                      re-check every stored file against its checksum (--report: write reports/fixity-<date>)
   burrow-server bag <folder> [--watchlist <id>] [--item <source:id>] [--include-unreviewed]
                                                        BagIt bags (one per item) for Archivematica or another preservation system
+  burrow-server pilot-report [--since YYYY-MM-DD] [--minutes-per-item <n>]
+                                                       what the archive found, kept, refused and checked (reports/pilot-<date>.md)
   burrow-server item <source:id>                       one item: its record, files and history
   burrow-server backup <folder> [--with-key]           copy the catalogue, settings and encrypted secrets (not the footage)
   burrow-server jellyfin                               (re)write movie.nfo beside every stored item, for Jellyfin
@@ -221,6 +224,15 @@ ${r.items} items, ${r.files} files; the copy passed SQLite's integrity check.`);
           else console.log(`skipped  ${r.id}: ${r.skipped}`);
         }
         console.log(`${res.filter(r => r.bag && !r.skipped).length} bag(s) in ${path.resolve(args[0])}. In Archivematica, start a transfer of type "Unzipped bag" from each folder.`);
+        break;
+      }
+      case 'pilot-report': {
+        const since = opt.since && opt.since !== true ? Date.parse(String(opt.since)) : undefined;
+        if (Number.isNaN(since)) return fail('--since takes a date like 2027-01-15.');
+        const mins = opt['minutes-per-item'] && opt['minutes-per-item'] !== true ? Number(opt['minutes-per-item']) : null;
+        if (mins != null && !(mins > 0)) return fail('--minutes-per-item takes a number of minutes, like 4.');
+        const { text, file } = writePilotReport(ctx, { since, minutesPerItem: mins });
+        console.log(`${text}Saved to ${file}`);
         break;
       }
       case 'set-secret': {

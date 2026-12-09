@@ -1,6 +1,6 @@
 {
   "name": "burrow-server",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "A self-running archive of publicly available footage: watch Internet Archive searches and YouTube channels for keywords, keep matches with checksums and provenance.",
   "bin": { "burrow-server": "bin/burrow-server.js" },
   "main": "src/runner.js",
