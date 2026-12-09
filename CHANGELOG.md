@@ -4,7 +4,7 @@
 - `burrow-server bag <folder>`: one BagIt bag (RFC 8493) per item, laid out for Archivematica's "Unzipped bag" transfer: footage in data/objects, and Dublin Core metadata.csv, item.json and the source's record in data/metadata. SHA-256 and SHA-512 manifests, tag manifest, Payload-Oxum. `--watchlist`, `--item`, `--organisation`.
 - Only openly licensed or rights-cleared items are bagged (`--include-unreviewed` to override); withdrawn items never. Each file is checked against its stored SHA-256 first, so a changed file is refused. Bags are copies, appear whole or not at all, and never overwrite.
 - Scheduled fixity checks every `fixityEveryDays` (30): dated reports in reports/, a phone alert when files changed or went missing, cleared by the next clean check. The first comes 30 days after first start. `verify --report` runs one now; the dashboard shows the last result.
-- 37 tests (3 new). A new CI job validates sample bags with the Library of Congress's bagit-python.
+- 37 tests (3 new). A new CI job validates sample bags with the Library of Congress's bagit-python. It caught that bagit-python does not decode %25 in manifest paths, so a % in a file name becomes _ inside a bag.
 
 ## 0.4.0 (2026-12-08): runs as a real server
 - **Docker:** a `Dockerfile` (unprivileged user, health check, clean stop) and `compose.yaml` with Jellyfin, which sees the archive read-only. Both ports are published on this computer only.

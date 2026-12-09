@@ -41,6 +41,11 @@ async function copyHashed(src, dest) {
 }
 const hashBuf = (b, alg) => crypto.createHash(alg).update(b).digest('hex');
 
+// A file's name inside a bag. RFC 8493 says a % in a manifest path is written %25, but the Library of Congress's
+// bagit-python (as of 1.9) doesn't decode %25 and rejects such a bag; an unencoded % could be misread by strict
+// readers. So no % ever goes into a bag: it becomes _. The original name stays in item.json and the catalogue.
+const bagName = (n) => n.replace(/%/g, '_');
+
 // RFC 8493 section 2.1.3: in a manifest, %, CR and LF in a path are percent-encoded.
 const encodePath = (p) => p.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
 const decodePath = (p) => p.replace(/%0A/gi, '\n').replace(/%0D/gi, '\r').replace(/%25/g, '%');
@@ -70,7 +75,7 @@ async function bagItem(ctx, id, destRoot, { includeUnreviewed = false, organisat
     const payload = []; // { rel, size, sha256, sha512 }
     for (const f of files) {
       const where = f.kind === 'metadata' ? 'metadata' : 'objects';
-      const rel = `data/${where}/${path.basename(f.path)}`;
+      const rel = `data/${where}/${bagName(path.basename(f.path))}`;
       const got = await copyHashed(path.join(root, f.path), path.join(tmp, rel));
       if (got.sha256 !== f.sha256) throw new Error(`${f.path} has changed since it was stored (SHA-256 differs); run verify. Nothing was bagged.`);
       payload.push({ rel, ...got });

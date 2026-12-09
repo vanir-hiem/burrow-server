@@ -1,7 +1,7 @@
 'use strict';
 // Makes real bags from the offline stand-in, for an independent check in CI with the Library of Congress's
 // bagit-python validator:  node scripts/sample-bag.js <folder>   then   bagit.py --validate <folder>/*/*
-// One file name has spaces, a comma and a percent sign, which RFC 8493 manifests must encode.
+// One file name has spaces, a comma and a percent sign (renamed in the bag: see bagName in src/bagit.js).
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
