@@ -8,12 +8,12 @@ const bytes = (n, seed) => { const b = Buffer.alloc(n); for (let i = 0; i < n; i
 const md5 = (b) => crypto.createHash('md5').update(b).digest('hex');
 const sha1 = (b) => crypto.createHash('sha1').update(b).digest('hex');
 
-function iaItem(id, { title, description = '', subject = [], date, publicdate, licenseurl, restricted = false, size = 50000, seed = 1, corrupt = false, privateVideo = false }) {
-  const video = bytes(size, seed), meta = Buffer.from(`<metadata><identifier>${id}</identifier></metadata>`);
+function iaItem(id, { title, description = '', subject = [], date, publicdate, licenseurl, restricted = false, size = 50000, seed = 1, corrupt = false, privateVideo = false, video: real }) {
+  const video = real || bytes(size, seed), meta = Buffer.from(`<metadata><identifier>${id}</identifier></metadata>`);
   const doc = { identifier: id, title, description, subject, date, publicdate, licenseurl, mediatype: 'movies', collection: ['test'] };
   const files = [
     { name: `${id}.mov`, source: 'original', format: 'QuickTime', size: String(size * 4), md5: 'x', sha1: 'y' },
-    { name: `${id}.mp4`, source: 'derivative', format: 'h.264', size: String(size), md5: corrupt ? '0'.repeat(32) : md5(video), sha1: corrupt ? null : sha1(video), ...(privateVideo ? { private: 'true' } : {}) },
+    { name: `${id}.mp4`, source: 'derivative', format: 'h.264', size: String(video.length), md5: corrupt ? '0'.repeat(32) : md5(video), sha1: corrupt ? null : sha1(video), ...(privateVideo ? { private: 'true' } : {}) },
     { name: `${id}_meta.xml`, source: 'original', format: 'Metadata', size: String(meta.length), md5: md5(meta), sha1: sha1(meta) },
     { name: `${id}.thumbs/${id}_000001.jpg`, source: 'derivative', format: 'Thumbnail', size: '10' },
   ];
