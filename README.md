@@ -10,7 +10,7 @@ historical societies, university special collections, research labs, and persona
 
 | | |
 | --- | --- |
-| **Status** | 0.3.0: five sources, runs on its own, and a dashboard for rights review ([roadmap](docs/roadmap.md)) |
+| **Status** | 0.4.0: five sources, a dashboard for rights review, and a real server setup (Docker with Jellyfin, a Linux service or a Windows task) ([roadmap](docs/roadmap.md)) |
 | **Stack** | Node.js 22+, built-in SQLite, [burrow-core](https://github.com/vanir-hiem/burrow-core) for settings, encrypted secrets and alerts. No other dependencies |
 | **Sources** | Internet Archive, YouTube, Library of Congress, Wikimedia Commons, any RSS/Atom feed ([details](#sources)) |
 | **My role** | Product owner: problem, requirements, design decisions, acceptance. Built by directing Claude Code (see [How this was built](#how-this-was-built)) |
@@ -110,6 +110,28 @@ file with both kinds of watchlist is in [examples/settings.example.json](example
 
 The tests check each of these, and a browser check confirmed a title carrying an HTML injection stays inert.
 
+## Running it as a server
+
+Pick one. Each keeps the archive running, restarts it if it stops, and is tested in CI by actually running it.
+
+| | Best for | How |
+| --- | --- | --- |
+| **Docker** (with Jellyfin) | a spare PC or NAS | `docker compose up -d` ([compose.yaml](compose.yaml)) |
+| **Linux service** | a Linux server without Docker | [deploy/burrow-server.service](deploy/burrow-server.service) (systemd, locked down to its own data folder) |
+| **Windows** | the archivist's own PC | `deploy\install-windows.ps1 -DataDir D:\Archive` (a scheduled task at sign-in; `-Remove` takes it away) |
+
+```
+mkdir data
+docker compose run --rm burrow-server init --contact "archives@example.org"
+docker compose run --rm burrow-server add-loc galveston "galveston" --include galveston,storm --before 1930
+docker compose up -d
+```
+
+- **Dashboard:** http://localhost:8420. Inside a container it listens on every address, but answers only to the names listed in `BURROW_ALLOW_HOSTS` (by default `localhost:8420`), so the DNS-rebinding protection still holds. Both ports are published on this computer only. To share them on your network, see the comment at the top of compose.yaml.
+- **Jellyfin:** http://localhost:8096. Add a *Movies* library at `/media/archive`. The archive is mounted read-only, so Jellyfin can show it but never change it. Each stored item has a `movie.nfo` beside it, so Jellyfin shows the catalogue's title, description, year, source, keywords and rights instead of a file name. For items stored before 0.4.0, run `burrow-server jellyfin`.
+- **Health:** `GET /api/health` answers `{ ok, version, running }` and nothing about what's in the archive. Docker's `HEALTHCHECK` uses it.
+- **Backups:** `burrow-server backup <folder>` copies the catalogue while it keeps running, plus the settings and encrypted secrets, and checks the copy's integrity. The encryption key is left out unless you add `--with-key`. Footage isn't included: copy `archive/` with your usual tools and run `verify` on the copy.
+
 ## What you get on disk
 
 ```
@@ -124,6 +146,7 @@ archive-data/
         208464_Garcia_Collection_006195_master.intros.mp4
         208464_Garcia_Collection_006195_meta.xml      (the source's own record)
         item.json                                     (provenance, rights, why, checksums)
+        movie.nfo                                     (the same record, for Jellyfin, Kodi or Emby)
 ```
 
 The catalogue's tables and the life of an item (`skipped`, `catalogued`, `restricted`, `queued`, `stored`, `failed`)
@@ -141,7 +164,7 @@ are in [docs/data-model.md](docs/data-model.md).
 npm test
 ```
 
-31 tests run offline against local stand-ins for archive.org, YouTube, loc.gov, Commons and a feed, which can fail on purpose:
+34 tests run offline against local stand-ins for archive.org, YouTube, loc.gov, Commons and a feed, which can fail on purpose:
 - a download that drops halfway and resumes;
 - a corrupted file that never becomes an archive file and gives up after three tries;
 - a restricted item whose file is never requested;
@@ -155,7 +178,10 @@ npm test
 - a withdrawn item never downloading;
 - an old catalogue upgrading in place;
 - each new source end to end: a loc.gov file restricted from download is never requested, a Commons file with the wrong SHA-1 never becomes an archive file, an unlicensed feed video is only recorded, and a feed's placeholder file size isn't trusted;
-- dropped connections and busy sites tried again, missing pages not.
+- dropped connections and busy sites tried again, missing pages not;
+- movie.nfo files that are valid XML and change when a rights review does, backups that leave out the key, and a dashboard that listens everywhere but answers only to its own names.
+
+CI also builds the Docker image and runs it until Docker reports it healthy, installs and starts the systemd service, and dry-runs the Windows script.
 
 CI runs them on Linux and Windows.
 

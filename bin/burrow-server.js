@@ -10,6 +10,8 @@ const yt = require('../src/sources/youtube');
 const { sourceFor } = require('../src/sources');
 const { ago } = require('burrow-core');
 const { createDashboard } = require('../src/dashboard/server');
+const { writeNfo } = require('../src/jellyfin');
+const { backup } = require('../src/backup');
 
 const HELP = `burrow-server: archive publicly available footage, automatically.
 
@@ -27,9 +29,12 @@ const HELP = `burrow-server: archive publicly available footage, automatically.
   burrow-server start [--no-dashboard]                 keep running: each watchlist when due, with alerts, and the dashboard
   burrow-server dashboard                              only the dashboard (rights review, items, failures)
       dashboard options: --port 8420  --host 127.0.0.1 (this computer only; give this computer's LAN address to share it)
+               --allow-host name:port,…  other names it answers to (needed with --host 0.0.0.0, e.g. in Docker)
   burrow-server status                                 what's in the archive, last runs, problems
   burrow-server verify                                 re-check every stored file against its checksum
   burrow-server item <source:id>                       one item: its record, files and history
+  burrow-server backup <folder> [--with-key]           copy the catalogue, settings and encrypted secrets (not the footage)
+  burrow-server jellyfin                               (re)write movie.nfo beside every stored item, for Jellyfin
   burrow-server set-secret ntfy <topic>                phone alerts through ntfy (stored encrypted)
 
   --dir <folder>   the data folder (settings, catalog.db, archive/)`;
@@ -149,9 +154,10 @@ async function main() {
         let dash = null;
         if (cmd === 'dashboard' || !opt['no-dashboard']) {
           const host = opt.host && opt.host !== true ? String(opt.host) : '127.0.0.1';
-          if (['0.0.0.0', '::', '*'].includes(host)) return fail('Give this computer\'s own address (e.g. 192.168.1.20) rather than 0.0.0.0, so the dashboard knows its name.');
-          dash = createDashboard(ctx, { host, port: opt.port && opt.port !== true ? Number(opt.port) : 8420, log: stamp });
-          try { const { url } = await dash.listen(); console.log(`Dashboard: ${url}${host === '127.0.0.1' ? ' (this computer only)' : ' (anyone on this network can open it)'}`); }
+          const allowHosts = list(opt['allow-host']) || list(process.env.BURROW_ALLOW_HOSTS) || [];
+          if (['0.0.0.0', '::', '*'].includes(host) && !allowHosts.length) return fail('Give this computer\'s own address (e.g. 192.168.1.20) rather than 0.0.0.0, so the dashboard knows its name.\nIn a container, keep 0.0.0.0 and list the names people will use: --allow-host localhost:8420 (or BURROW_ALLOW_HOSTS).');
+          dash = createDashboard(ctx, { host: host === '*' ? '0.0.0.0' : host, port: opt.port && opt.port !== true ? Number(opt.port) : 8420, allowHosts, log: stamp });
+          try { const { url } = await dash.listen(); console.log(`Dashboard: ${url}${host === '127.0.0.1' && !allowHosts.length ? ' (this computer only)' : ` (answers to: ${allowHosts.join(', ') || host})`}`); }
           catch (e) { return fail(e.code === 'EADDRINUSE' ? 'That port is in use (is burrow-server already running?). Try --port 8421.' : e.message); }
         }
         const s = cmd === 'start' ? scheduler.start(ctx, { log: stamp }) : null;
@@ -179,6 +185,20 @@ async function main() {
       case 'item': {
         const it = ctx.catalog.get(args[0]); if (!it) return fail(`No item "${args[0]}" (ids look like internet-archive:<identifier>).`);
         console.log(JSON.stringify({ ...it, matched: JSON.parse(it.matched || '[]'), plan: undefined, files: ctx.catalog.files(it.id), history: ctx.catalog.events(it.id).map(e => ({ at: new Date(e.t).toISOString(), action: e.action, detail: e.detail })) }, null, 2));
+        break;
+      }
+      case 'backup': {
+        if (!args[0]) return fail('Usage: burrow-server backup <folder> [--with-key]');
+        const r = backup(ctx, args[0], { withKey: !!opt['with-key'] });
+        console.log(`Backed up ${r.copied.join(', ')} to ${r.dir}
+${r.items} items, ${r.files} files; the copy passed SQLite's integrity check.`);
+        if (!opt['with-key']) console.log('The encryption key (secret.key) was left out; keep it somewhere separate.');
+        break;
+      }
+      case 'jellyfin': {
+        const root = archiveRoot(ctx); let n = 0;
+        for (const id of [...new Set(ctx.catalog.allFiles().map(f => f.item_id))]) if (writeNfo(root, ctx.catalog.get(id), ctx.catalog.files(id))) n++;
+        console.log(`Wrote movie.nfo for ${n} stored item${n === 1 ? '' : 's'}. In Jellyfin, add a Movies library at ${root} (in Docker: /media/archive).`);
         break;
       }
       case 'set-secret': {

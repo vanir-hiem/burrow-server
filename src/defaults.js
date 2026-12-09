@@ -8,6 +8,7 @@ module.exports = {
   minFreeGB: 20,                   // pause downloads and alert below this much free disk
   maxItemGB: 10,                   // never download a single item bigger than this
   politeDelayMs: 1500,             // pause between calls to a source site
+  jellyfinNfo: true,               // write movie.nfo beside each stored item, for Jellyfin, Kodi and Emby
   muted: false,
   quietHours: { enabled: false, start: 23, end: 7, allowOutages: true },
   ntfy: { server: 'https://ntfy.sh', afterMinutes: 30 },

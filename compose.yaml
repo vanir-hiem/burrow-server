@@ -1,0 +1,36 @@
+# burrow-server plus Jellyfin, on one machine.
+#   mkdir -p data && docker compose run --rm burrow-server init --contact "archives@example.org"
+#   docker compose run --rm burrow-server add-loc galveston "galveston" --include galveston,storm --before 1930
+#   docker compose up -d
+# Dashboard: http://localhost:8420   Jellyfin: http://localhost:8096 (add a Movies library at /media/archive)
+#
+# Both ports are published on this computer only (127.0.0.1). To use them from other computers on your network,
+# change 127.0.0.1 to this computer's address and add that name to BURROW_ALLOW_HOSTS, e.g. 192.168.1.20:8420.
+services:
+  burrow-server:
+    build: .
+    image: burrow-server:local
+    restart: unless-stopped
+    volumes:
+      - ./data:/data
+    ports:
+      - "127.0.0.1:8420:8420"
+    environment:
+      BURROW_ALLOW_HOSTS: "localhost:8420,127.0.0.1:8420"
+      # Instead of secret.key in ./data, you can give the encryption key here (32 bytes, base64):
+      # BURROW_SECRET_KEY: "..."
+
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    restart: unless-stopped
+    volumes:
+      - jellyfin-config:/config
+      - jellyfin-cache:/cache
+      # Read-only: Jellyfin can show the archive but never change it.
+      - ./data/archive:/media/archive:ro
+    ports:
+      - "127.0.0.1:8096:8096"
+
+volumes:
+  jellyfin-config:
+  jellyfin-cache:

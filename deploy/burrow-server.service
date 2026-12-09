@@ -1,0 +1,41 @@
+# burrow-server as a systemd service (Linux), without Docker.
+#   sudo useradd --system --create-home --home-dir /srv/burrow burrow
+#   sudo -u burrow git clone https://github.com/vanir-hiem/burrow-server /srv/burrow/app
+#   cd /srv/burrow/app && sudo -u burrow npm ci --omit=dev
+#   sudo -u burrow node bin/burrow-server.js --dir /srv/burrow/data init --contact "archives@example.org"
+#   sudo cp deploy/burrow-server.service /etc/systemd/system/ && sudo systemctl enable --now burrow-server
+#   journalctl -u burrow-server -f        (the log)
+[Unit]
+Description=burrow-server: a self-running archive of public footage
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=burrow
+Group=burrow
+WorkingDirectory=/srv/burrow/app
+Environment=NODE_ENV=production
+Environment=BURROW_SERVER_HOME=/srv/burrow/data
+# env finds Node 22.13+ on the PATH (/usr/local/bin first): NodeSource, nvm-linked or distro packages all work.
+ExecStart=/usr/bin/env node bin/burrow-server.js start --host 127.0.0.1 --port 8420
+# Ctrl+C equivalent: downloads stop and resume on the next start.
+KillSignal=SIGINT
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=30
+
+# It reads the web and writes only its own data folder.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/burrow/data
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

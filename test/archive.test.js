@@ -63,7 +63,7 @@ test('internet archive watchlist: keeps matches with provenance, records restric
   assert.equal(st('dallas_bad').status, 'queued', 'a checksum failure goes back to the queue');
 
   const folder = path.join(ctx.dir, 'archive', 'dallas', 'dallas_parade');
-  assert.deepEqual(fs.readdirSync(folder).sort(), ['dallas_parade.mp4', 'dallas_parade_meta.xml', 'item.json']);
+  assert.deepEqual(fs.readdirSync(folder).sort(), ['dallas_parade.mp4', 'dallas_parade_meta.xml', 'item.json', 'movie.nfo']);
   const side = JSON.parse(fs.readFileSync(path.join(folder, 'item.json'), 'utf8'));
   assert.deepEqual(side.selection.matched, ['dallas']);
   assert.equal(side.files[0].sourceChecked.includes('md5'), true);

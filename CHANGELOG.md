@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 (2026-12-08): runs as a real server
+- **Docker:** a `Dockerfile` (unprivileged user, health check, clean stop) and `compose.yaml` with Jellyfin, which sees the archive read-only. Both ports are published on this computer only.
+- **Jellyfin:** a `movie.nfo` beside every stored item (title, description, year, source, keywords, rights, review), rewritten when a rights review changes. `burrow-server jellyfin` writes them for items stored earlier. Turn it off with `"jellyfinNfo": false`.
+- **Linux service:** `deploy/burrow-server.service` for systemd, locked down to its data folder.
+- **Windows:** `deploy/install-windows.ps1` registers a scheduled task that starts at sign-in and restarts on failure; `-Remove` takes it away.
+- **Backups:** `burrow-server backup <folder>`: a consistent catalogue copy taken while running (SQLite `VACUUM INTO`, integrity-checked), with settings and encrypted secrets. The key only with `--with-key`.
+- The dashboard can listen on every address (in a container) only with a list of names it answers to (`--allow-host`, `BURROW_ALLOW_HOSTS`), so the DNS-rebinding check still holds. `GET /api/health` for monitors.
+- 34 tests (3 new). CI now builds and runs the image until Docker reports it healthy, installs and runs the systemd service, and dry-runs the Windows script.
+
 ## 0.3.0 (2026-12-08): more sources
 - **Library of Congress** (`add-loc`): a loc.gov film and video search, or one collection. Keeps the MP4 viewing copy, the QuickTime master, or both, with LoC's own record as `loc-item.json`. Items LoC restricts are recorded only, and their files are never requested.
 - **Wikimedia Commons** (`add-commons`): a category or a search. Each file is checked against Commons' SHA-1. Categories are searched like keywords, so `--exclude` rules out whole categories.

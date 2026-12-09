@@ -10,6 +10,7 @@ const path = require('path');
 const rules = require('./rules');
 const { SOURCE_TYPES, sourceFor } = require('./sources');
 const { fetchFile, hashFile, freeBytes } = require('./download');
+const { writeNfo } = require('./jellyfin');
 const VERSION = require('../package.json').version;
 
 const COPIES = ['access', 'master', 'both', 'none'];
@@ -71,6 +72,8 @@ async function downloadItem(ctx, w, row) {
   fs.writeFileSync(path.join(dir, 'item.json'), `${JSON.stringify(sidecar(row2, got), null, 2)}\n`);
   for (const f of got) ctx.catalog.addFile(row.id, { ...f, path: path.relative(archiveRoot(ctx), path.join(dir, f.name)).split(path.sep).join('/') });
   ctx.catalog.setStatus(row.id, 'stored');
+  // A movie.nfo for Jellyfin. Only a viewing copy of the record, so a failure here never fails the download.
+  if (cfg.jellyfinNfo !== false) try { writeNfo(archiveRoot(ctx), ctx.catalog.get(row.id), ctx.catalog.files(row.id)); } catch (e) { ctx.errlog?.record(`movie.nfo ${row.id}`, e); }
   return got;
 }
 

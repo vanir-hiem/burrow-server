@@ -24,3 +24,65 @@ jobs:
         run: npm test
       - name: The command line starts
         run: node bin/burrow-server.js help
+      - name: Windows install script (dry run with -WhatIf; registers nothing)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $d = Join-Path $env:RUNNER_TEMP 'archive'
+          node bin/burrow-server.js --dir $d init --contact ci@example.org
+          ./deploy/install-windows.ps1 -DataDir $d -WhatIf
+          ./deploy/install-windows.ps1 -Remove -WhatIf
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: compose.yaml is valid
+        run: docker compose config -q
+      - name: Build the image
+        run: docker build -t burrow-server:local .
+      - name: Run it as compose does, until Docker reports it healthy
+        run: |
+          mkdir data && sudo chown 1000:1000 data
+          docker run --rm -v "$PWD/data:/data" burrow-server:local init --contact ci@example.org
+          docker run -d --name bs -v "$PWD/data:/data" -p 127.0.0.1:8420:8420 burrow-server:local
+          for i in $(seq 1 36); do s=$(docker inspect -f '{{.State.Health.Status}}' bs); [ "$s" = healthy ] && break; sleep 5; done
+          docker logs bs
+          test "$(docker inspect -f '{{.State.Health.Status}}' bs)" = healthy
+      - name: The dashboard answers on localhost, refuses other names, and runs as a normal user
+        run: |
+          curl -fsS http://localhost:8420/api/health
+          curl -fsS http://localhost:8420/ | grep -q '<title>Burrow Server</title>'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: attacker.example' http://127.0.0.1:8420/api/health)" = 421
+          test "$(docker exec bs id -u)" = 1000
+      - name: Stops cleanly
+        run: |
+          docker stop -t 20 bs
+          docker logs bs 2>&1 | tail -3
+          docker logs bs 2>&1 | grep -q Stopped
+
+  systemd:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install as deploy/burrow-server.service says
+        run: |
+          sudo ln -sf "$(command -v node)" /usr/local/bin/node
+          sudo useradd --system --create-home --home-dir /srv/burrow burrow
+          sudo cp -r . /srv/burrow/app && sudo chown -R burrow:burrow /srv/burrow
+          sudo -u burrow git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
+          cd /srv/burrow/app && sudo -u burrow env "PATH=$PATH" npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+          sudo -u burrow node bin/burrow-server.js --dir /srv/burrow/data init --contact ci@example.org
+          sudo cp deploy/burrow-server.service /etc/systemd/system/
+          sudo systemd-analyze verify /etc/systemd/system/burrow-server.service
+          sudo systemctl daemon-reload && sudo systemctl enable --now burrow-server
+      - name: It runs, answers, and stops cleanly
+        run: |
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8420/api/health && break; sleep 2; done
+          systemctl is-active burrow-server
+          sudo systemctl stop burrow-server
+          sudo journalctl -u burrow-server --no-pager | tail -5
+          sudo journalctl -u burrow-server --no-pager | grep -q Stopped

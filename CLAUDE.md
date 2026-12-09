@@ -17,6 +17,8 @@ Rules:
 - No torrent or peer-to-peer downloading.
 - Secrets (the ntfy topic) only through `config.setSecrets()` / `config.secret()`.
 
+Running as a server (`Dockerfile`, `compose.yaml`, `deploy/`): CI runs each for real (the docker and systemd jobs); keep them passing. The dashboard may listen on 0.0.0.0 only with an allow-host list, never without.
+
 Dashboard (`src/dashboard/`):
 - New actions are POST routes in `server.js` behind the existing Host, Origin, token and JSON checks; never add a GET that changes anything.
 - The page (`public/app.js`) builds every element with `h()` and `textContent`. No `innerHTML` or string-built HTML (a test greps for it). Only https links.

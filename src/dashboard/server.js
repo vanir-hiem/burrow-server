@@ -1,6 +1,7 @@
 'use strict';
 // The dashboard: a small web server on this computer for looking after the archive.
 //   GET  /                      the page (public/)
+//   GET  /api/health            {ok, version} for Docker and uptime checks
 //   GET  /api/summary           storage, problems, watchlists, recent runs, how many need review or failed
 //   GET  /api/items?…           filtered list (status, watchlist, review=pending|cleared|withdrawn, q, limit, offset)
 //   GET  /api/items/<id>        one item: record, files with checksums, history
@@ -22,6 +23,8 @@ const { withDefaults, runWatchlist, archiveRoot } = require('../runner');
 const { freeBytes } = require('../download');
 const { atomic } = require('burrow-core');
 const { sourceFor } = require('../sources');
+const { writeNfo } = require('../jellyfin');
+const VERSION = require('../../package.json').version;
 
 const PUBLIC = path.join(__dirname, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
@@ -66,11 +69,16 @@ function recordReview(ctx, id, { decision, by, note }) {
       j.review = { decision: row.review, by: row.review_by, at: new Date(row.review_at).toISOString(), note: row.review_note || '' };
       atomic.atomicWrite(side, `${JSON.stringify(j, null, 2)}\n`);
     } catch (e) { ctx.errlog.record(`item.json review ${id}`, e); }
+    if (ctx.config.get().jellyfinNfo !== false) try { writeNfo(archiveRoot(ctx), row, files); } catch (e) { ctx.errlog.record(`movie.nfo review ${id}`, e); }
   }
   return row;
 }
 
-function createDashboard(ctx, { host = '127.0.0.1', port = 8420, log = () => {} } = {}) {
+// allowHosts: extra "name:port" values the browser may use to reach it, e.g. "192.168.1.20:8420" or, in Docker,
+// "localhost:8420" for a published port. Needed to listen on 0.0.0.0: the Host check is what stops DNS rebinding.
+function createDashboard(ctx, { host = '127.0.0.1', port = 8420, allowHosts = [], log = () => {} } = {}) {
+  const wildcard = ['0.0.0.0', '::'].includes(host);
+  if (wildcard && !allowHosts.length) throw new Error('Listening on every address needs the names it may be reached by (--allow-host).');
   const token = crypto.randomBytes(24).toString('base64url');
   let allowedHosts = new Set();
 
@@ -123,6 +131,8 @@ function createDashboard(ctx, { host = '127.0.0.1', port = 8420, log = () => {} 
 
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { ok: false, msg: 'Method not allowed' });
     if (parts[0] === 'api') {
+      // For Docker's HEALTHCHECK and uptime monitors: the catalogue answers. Nothing about the archive's contents.
+      if (parts[1] === 'health') { ctx.catalog.reviewCount(); return send(res, 200, { ok: true, version: VERSION, running: !!ctx.lock?.busy }); }
       if (parts[1] === 'summary') return send(res, 200, summary(ctx));
       if (parts[1] === 'items' && parts[2]) {
         const item = ctx.catalog.get(parts[2]); if (!item) return send(res, 404, { ok: false, msg: 'No such item.' });
@@ -156,9 +166,10 @@ function createDashboard(ctx, { host = '127.0.0.1', port = 8420, log = () => {} 
         server.once('error', reject);
         server.listen(port, host, () => {
           const p = server.address().port;
-          const names = host === '127.0.0.1' || host === 'localhost' ? ['127.0.0.1', 'localhost'] : [host];
-          allowedHosts = new Set(names.map(h => `${h}:${p}`.toLowerCase()));
-          resolve({ url: `http://${names[0]}:${p}/`, port: p });
+          // This computer's own names always work on the real port (a Docker health check uses them from inside).
+          const local = host === '127.0.0.1' || host === 'localhost' || wildcard ? ['127.0.0.1', 'localhost'] : [host];
+          allowedHosts = new Set([...local.map(h => `${h}:${p}`), ...allowHosts].map(h => String(h).trim().toLowerCase()).filter(Boolean));
+          resolve({ url: `http://${wildcard ? allowHosts[0] : `${local[0]}:${p}`}/`, port: p });
         });
       });
     },
