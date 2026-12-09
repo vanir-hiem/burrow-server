@@ -5,18 +5,9 @@
 const ENDPOINTS = { feed: 'https://www.youtube.com/feeds/videos.xml?channel_id=', site: 'https://www.youtube.com/' };
 const CHANNEL_ID = /^UC[\w-]{22}$/;
 
-const decode = (s) => String(s ?? '')
-  .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-  .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
-  .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const { decodeEntities: decode, yearFromTitle } = require('./text');
 const tag = (xml, name) => { const m = xml.match(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`)); return m ? decode(m[1]).trim() : ''; };
 const attr = (xml, name, a) => { const m = xml.match(new RegExp(`<${name}\\s[^>]*${a}="([^"]*)"`)); return m ? decode(m[1]) : ''; };
-
-// Old footage titles often carry the year ("... - December 1973"). Used only for the after/before limits.
-function yearFromTitle(title) {
-  const ys = String(title).match(/\b(18[5-9]\d|19\d\d|20\d\d)\b/g);
-  return ys ? ys[ys.length - 1] : null;
-}
 
 function parseFeed(xml) {
   const channel = tag(xml.split('<entry>')[0], 'title');
@@ -58,4 +49,18 @@ async function discover(http, source, { endpoints = ENDPOINTS } = {}) {
   return parseFeed(await res.text());
 }
 
-module.exports = { ENDPOINTS, parseFeed, resolveChannel, discover, yearFromTitle, CHANNEL_ID };
+// A channel's videos stay its owner's: record only, unless the operator says they hold the rights.
+function decide(http, w, item, m) {
+  if (w.download && w.rightsConfirmed) return { status: 'queued', rights: { status: 'stated', text: 'Rights confirmed by this archive\'s operator for this channel' }, terms: m.terms, why: m.why, plan: [{ name: 'video', kind: 'video', url: item.url, tool: 'yt-dlp' }] };
+  return { status: 'catalogued', rights: { status: 'not-stated', text: 'YouTube: rights stay with the channel unless your organisation holds them' }, terms: m.terms, why: `${m.why}; catalogue only (record, link and thumbnail)` };
+}
+
+module.exports = {
+  TYPE: 'youtube', KEY: 'youtube', LABEL: 'YouTube',
+  usesCursor: false, decideFetches: false,
+  check: (s) => (CHANNEL_ID.test(s.channel || '') ? [] : ['source.channel: a channel id starting with UC']),
+  describe: (s) => `YouTube channel ${s.channel}`,
+  keeps: (w) => (w.download && w.rightsConfirmed ? 'video (rights confirmed)' : 'record only'),
+  thumbnail: (id) => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`,
+  ENDPOINTS, parseFeed, resolveChannel, discover, decide, yearFromTitle, CHANNEL_ID,
+};

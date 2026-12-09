@@ -5,14 +5,27 @@
   "minFreeGB": 20,
   "maxItemGB": 10,
   "politeDelayMs": 1500,
-  "ntfy": { "server": "https://ntfy.sh", "afterMinutes": 30 },
+  "ntfy": {
+    "server": "https://ntfy.sh",
+    "afterMinutes": 30
+  },
   "watchlists": [
     {
       "id": "smu-jones",
       "name": "SMU Jones Film: Dallas newsreels, 1950 to 1985",
-      "source": { "type": "youtube", "channel": "UC525GtyXp_qqNW4ptnVTn2Q" },
-      "include": ["dallas", "fair park", "deep ellum", "oak cliff"],
-      "exclude": ["football"],
+      "source": {
+        "type": "youtube",
+        "channel": "UC525GtyXp_qqNW4ptnVTn2Q"
+      },
+      "include": [
+        "dallas",
+        "fair park",
+        "deep ellum",
+        "oak cliff"
+      ],
+      "exclude": [
+        "football"
+      ],
       "after": "1950",
       "before": "1985",
       "everyHours": 6
@@ -20,17 +33,74 @@
     {
       "id": "texas-home-movies",
       "name": "Prelinger home movies that mention Texas",
-      "source": { "type": "internet-archive", "query": "collection:prelinger AND texas", "mediatype": "movies" },
-      "include": ["texas", "dallas", "houston", "san antonio"],
+      "source": {
+        "type": "internet-archive",
+        "query": "collection:prelinger AND texas",
+        "mediatype": "movies"
+      },
+      "include": [
+        "texas",
+        "dallas",
+        "houston",
+        "san antonio"
+      ],
       "copy": "access",
       "maxPerRun": 5,
       "everyHours": 24
     },
     {
+      "id": "galveston-1900",
+      "name": "Library of Congress: the 1900 Galveston storm",
+      "source": {
+        "type": "loc",
+        "query": "galveston"
+      },
+      "include": [
+        "galveston",
+        "hurricane",
+        "storm"
+      ],
+      "exclude": [
+        "desert storm",
+        "veterans"
+      ],
+      "before": "1930",
+      "copy": "access",
+      "everyHours": 168
+    },
+    {
+      "id": "commons-galveston",
+      "name": "Wikimedia Commons: videos of Galveston",
+      "source": {
+        "type": "commons",
+        "category": "Videos of Galveston, Texas"
+      },
+      "exclude": [
+        "pornographic",
+        "erotic"
+      ],
+      "everyHours": 24
+    },
+    {
+      "id": "museum-feed",
+      "name": "A museum's new-films feed (kept only if openly licensed)",
+      "source": {
+        "type": "feed",
+        "url": "https://museum.example/films.rss"
+      },
+      "include": [
+        "texas"
+      ],
+      "everyHours": 12
+    },
+    {
       "id": "our-own-channel",
       "name": "Our society's own YouTube uploads (we hold the rights)",
       "enabled": false,
-      "source": { "type": "youtube", "channel": "UCxxxxxxxxxxxxxxxxxxxxxx" },
+      "source": {
+        "type": "youtube",
+        "channel": "UCxxxxxxxxxxxxxxxxxxxxxx"
+      },
       "download": true,
       "rightsConfirmed": true
     }

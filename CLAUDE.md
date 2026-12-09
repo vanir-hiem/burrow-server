@@ -2,13 +2,15 @@
 
 A self-running archive of public footage (Node 22.13+, plain JS, built-in SQLite, burrow-core). Public repo.
 
-- Check: `npm test` (offline; `test/fake-sources.js` stands in for archive.org and YouTube). Add a test for every rule change.
+- Check: `npm test` (offline; `test/fake-sources.js` stands in for archive.org, YouTube, loc.gov, Commons and a feed). Add a test for every rule change.
 - Try for real: `node bin/burrow-server.js --dir <scratch folder> init`, then `check` (dry run) before `run`.
-- `src/sources/<name>.js`: one module per source, exporting `discover(http, source, opts)` that returns normalised items. Read-only.
+- `src/sources/<name>.js`: one module per source, all the same shape (see the top of `src/sources/index.js`): `check`, `describe`, `keeps`, `discover`, `decide`. Register it in `index.js`, add a stand-in to `test/fake-sources.js` and an end-to-end test in `test/sources.test.js`, and try a dry run (`check`) against the real site before calling it done. Read-only.
+- Rights text goes through `src/rights.js` `classify()`, so every source uses one rule; only `restricted` is decided by the source.
+- Text from a source goes through `src/sources/text.js` (`plain`, `webUrl`, `fileName`): never trust a source's HTML, links, file names or sizes.
 - `src/rules.js` decides, `src/runner.js` runs a watchlist, `src/catalog.js` is the SQLite data model (docs/data-model.md), `src/download.js` downloads with resume and checksums, `src/scheduler.js` runs on its own.
 
 Rules:
-- Rights first: restricted items keep their record only, the file is never requested. YouTube is catalogue-only unless the watchlist has `download` and `rightsConfirmed`.
+- Rights first: restricted items keep their record only, the file is never requested. YouTube, and feeds without an open licence, are catalogue-only unless the watchlist has `download` and `rightsConfirmed`.
 - Never delete archive files, and never record a file in the catalogue before it passes its checksum.
 - Every decision (kept, skipped, claimed, failed) is written to the catalogue with its reason in words.
 - Only read from sources: no uploads, edits or deletes anywhere. Be polite: one request at a time, `politeDelayMs` between calls, the `contact` in the User-Agent.

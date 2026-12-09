@@ -1,6 +1,6 @@
 'use strict';
 // One run of one watchlist:
-//   1. discover: ask the source what's new (Internet Archive search, YouTube channel feed)
+//   1. discover: ask the source what's new (see src/sources/: Internet Archive, YouTube, Library of Congress, Commons, feeds)
 //   2. decide:   keyword rules, then rights, then which files to keep
 //   3. record:   every item goes in the catalogue with its decision, skipped ones too
 //   4. download: up to maxPerRun queued items, checksummed, with an item.json beside the files
@@ -8,12 +8,10 @@
 const fs = require('fs');
 const path = require('path');
 const rules = require('./rules');
-const ia = require('./sources/internet-archive');
-const yt = require('./sources/youtube');
+const { SOURCE_TYPES, sourceFor } = require('./sources');
 const { fetchFile, hashFile, freeBytes } = require('./download');
 const VERSION = require('../package.json').version;
 
-const SOURCE_TYPES = ['internet-archive', 'youtube'];
 const COPIES = ['access', 'master', 'both', 'none'];
 const safe = (s) => String(s).replace(/[^\w.-]+/g, '_').replace(/^\.+/, '_').slice(0, 120);
 const GB = 1e9;
@@ -24,13 +22,13 @@ function validate(w) {
   if (!w || typeof w !== 'object') return ['not a watchlist'];
   if (!/^[a-z0-9][a-z0-9-]{0,40}$/.test(w.id || '')) p.push('id: lower-case letters, digits and dashes');
   const t = w.source?.type;
-  if (!SOURCE_TYPES.includes(t)) p.push(`source.type: one of ${SOURCE_TYPES.join(', ')}`);
-  if (t === 'internet-archive' && !String(w.source.query || '').trim()) p.push('source.query: an Internet Archive search, e.g. collection:prelinger AND texas');
-  if (t === 'youtube' && !yt.CHANNEL_ID.test(w.source.channel || '')) p.push('source.channel: a channel id starting with UC');
+  const src = sourceFor(t);
+  if (!src) p.push(`source.type: one of ${SOURCE_TYPES.join(', ')}`);
+  else p.push(...src.check(w.source));
   if (w.copy && !COPIES.includes(w.copy)) p.push(`copy: one of ${COPIES.join(', ')}`);
   for (const k of ['include', 'exclude']) if (w[k] && !Array.isArray(w[k])) p.push(`${k}: a list of words`);
   for (const k of ['after', 'before']) if (w[k] && !rules.dateKey(w[k])) p.push(`${k}: a year or YYYY-MM-DD`);
-  if (w.download && t === 'youtube' && !w.rightsConfirmed) p.push('download: set rightsConfirmed: true to say your organisation may keep copies of this channel\'s videos');
+  if (w.download && ['youtube', 'feed'].includes(t) && !w.rightsConfirmed) p.push('download: set rightsConfirmed: true to say your organisation may keep copies of this channel\'s videos');
   return p;
 }
 
@@ -39,22 +37,6 @@ const withDefaults = (w) => ({ enabled: true, everyHours: 6, include: [], exclud
 function userAgent(cfg) { return `burrow-server/${VERSION} (archival watcher${cfg.contact ? `; ${cfg.contact}` : ''})`; }
 
 function archiveRoot(ctx) { const d = ctx.config.get().archiveDir; return path.isAbsolute(d) ? d : path.join(ctx.dir, d); }
-
-// What to do with one matched item. IA needs a metadata read for rights and files.
-async function decide(ctx, w, item, m) {
-  if (item.source === 'internet-archive') {
-    const meta = await ia.metadata(ctx.http, item.sourceId, ctx.endpoints?.ia);
-    const r = ia.rights(meta);
-    if (r.status === 'restricted') return { status: 'restricted', rights: r, terms: m.terms, why: `${m.why}; archive.org restricts access, so only the record is kept` };
-    const plan = ia.pickFiles(meta, w.copy, ctx.endpoints?.ia);
-    if (!plan.length) return { status: 'catalogued', rights: r, terms: m.terms, why: w.copy === 'none' ? `${m.why}; this watchlist keeps records only` : `${m.why}; no video file to keep` };
-    return { status: 'queued', rights: r, terms: m.terms, why: m.why, plan };
-  }
-  // YouTube
-  const r = { status: 'not-stated', text: 'YouTube: rights stay with the channel unless your organisation holds them' };
-  if (w.download && w.rightsConfirmed) return { status: 'queued', rights: { status: 'stated', text: 'Rights confirmed by this archive\'s operator for this channel' }, terms: m.terms, why: m.why, plan: [{ name: 'video', kind: 'video', url: item.url, tool: 'yt-dlp' }] };
-  return { status: 'catalogued', rights: r, terms: m.terms, why: `${m.why}; catalogue only (record, link and thumbnail)` };
-}
 
 function sidecar(row, files) {
   return {
@@ -110,9 +92,8 @@ async function runOnce(ctx, wIn, { dryRun = false, log = () => {} } = {}) {
   const runId = dryRun ? null : ctx.catalog.startRun(w.id);
   try {
     const cursorKey = `cursor.${w.id}`;
-    const items = w.source.type === 'internet-archive'
-      ? await ia.discover(ctx.http, w.source, { since: ctx.store.get(cursorKey) || null, scanLimit: w.scanLimit, pause, endpoints: ctx.endpoints?.ia })
-      : await yt.discover(ctx.http, w.source, { endpoints: ctx.endpoints?.youtube });
+    const src = sourceFor(w.source.type), endpoints = ctx.endpoints?.[src.KEY];
+    const items = await src.discover(ctx.http, w.source, { since: src.usesCursor ? ctx.store.get(cursorKey) || null : null, scanLimit: w.scanLimit, pause, endpoints });
     c.seen = items.length;
     let newest = ctx.store.get(cursorKey) || '';
     for (const item of items) {
@@ -125,14 +106,14 @@ async function runOnce(ctx, wIn, { dryRun = false, log = () => {} } = {}) {
       const m = rules.match(item, w);
       if (known && !m.match) continue;
       let d = { status: 'skipped', terms: [], why: m.why };
-      if (m.match) { c.matched++; if (item.source === 'internet-archive') await pause(); d = await decide(ctx, w, item, m); }
+      if (m.match) { c.matched++; if (src.decideFetches) await pause(); d = await src.decide(ctx.http, w, item, m, endpoints); }
       if (dryRun) { preview.push({ title: item.title, url: item.url, status: d.status, why: d.why, rights: d.rights?.status, files: (d.plan || []).map(f => f.name), alsoIn: known?.watchlist }); continue; }
       const changed = known ? ctx.catalog.claim(item, w.id, d) : ctx.catalog.add(item, w.id, d);
       if (changed && d.status !== 'skipped') log(`${d.status.padEnd(10)} ${item.title}  (${d.why})`);
     }
     if (dryRun) return { counts: c, preview };
-    // IA's search is by publish date, so next time only ask for what's newer (one day of overlap for clock skew).
-    if (w.source.type === 'internet-archive' && newest) ctx.store.set(cursorKey, new Date(Date.parse(newest) - 864e5).toISOString().replace(/\.\d+Z$/, 'Z'));
+    // A search by publish date (IA) next time asks only for what's newer (one day of overlap for clock skew).
+    if (src.usesCursor && newest) ctx.store.set(cursorKey, new Date(Date.parse(newest) - 864e5).toISOString().replace(/\.\d+Z$/, 'Z'));
 
     for (const row of ctx.catalog.queued(w.id, w.maxPerRun)) {
       const free = freeBytes(fs.existsSync(archiveRoot(ctx)) ? archiveRoot(ctx) : ctx.dir);

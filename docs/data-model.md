@@ -19,11 +19,12 @@ erDiagram
     int tries
     text review "null | cleared | withdrawn (a person)"
     text review_by_at_note "who, when, why"
+    text thumbnail "https picture for the dashboard (schema 3)"
   }
   files {
     text item_id FK
     text name
-    text kind "access | master | metadata | video"
+    text kind "access | master | original | metadata | video"
     text path "relative to archive/"
     text md5_sha1_sha256 "computed on disk"
     text source_md5_sha1 "published by the source"
@@ -66,7 +67,7 @@ Rules the code enforces:
 - **Skipped items are kept** with their reason, so "why isn't this in the archive?" has an answer.
 - **Files are only recorded once they pass their checks**; a `.part` file is never in the `files` table.
 - **A person's rights review sits beside the status, not in it.** Items kept or queued whose rights are *not stated* or *stated* wait for review. *Cleared* and *withdrawn* are recorded with who, when and a note, in the history and in `item.json`. A withdrawn queued item is never downloaded.
-- **Schema changes are migrations.** `catalog.db` carries its version (`PRAGMA user_version`); opening an older one upgrades it in place, one transaction per step (version 2 added the review columns). A newer one is refused rather than misread.
+- **Schema changes are migrations.** `catalog.db` carries its version (`PRAGMA user_version`); opening an older one upgrades it in place, one transaction per step (version 2 added the review columns, version 3 the thumbnail). A newer one is refused rather than misread.
 - **Nothing is deleted.** `verify` marks a changed or missing file (`verify_ok = 0`, a `fixity-failed` event) and leaves the decision to a person.
 
 ## item.json (beside each stored item)

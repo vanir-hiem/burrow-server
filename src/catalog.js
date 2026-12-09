@@ -67,6 +67,8 @@ const MIGRATIONS = [
    ALTER TABLE items ADD COLUMN review_by TEXT;
    ALTER TABLE items ADD COLUMN review_at INTEGER;
    ALTER TABLE items ADD COLUMN review_note TEXT;`,
+  // 3 (0.3.0): a picture for the dashboard, from sources whose thumbnails can't be worked out from the id.
+  'ALTER TABLE items ADD COLUMN thumbnail TEXT;',
 ];
 const VERSION = MIGRATIONS.length;
 const STATUSES = ['skipped', 'catalogued', 'restricted', 'queued', 'stored', 'failed'];
@@ -89,8 +91,8 @@ function openCatalog(file, { now = () => Date.now() } = {}) {
 
   const q = {
     get: db.prepare('SELECT * FROM items WHERE id = ?'),
-    insert: db.prepare(`INSERT INTO items (id, source, source_id, watchlist, title, description, creator, date, published, url, rights, rights_status, matched, why, status, plan, found_at, updated_at)
-      VALUES (:id, :source, :source_id, :watchlist, :title, :description, :creator, :date, :published, :url, :rights, :rights_status, :matched, :why, :status, :plan, :t, :t)`),
+    insert: db.prepare(`INSERT INTO items (id, source, source_id, watchlist, title, description, creator, date, published, url, thumbnail, rights, rights_status, matched, why, status, plan, found_at, updated_at)
+      VALUES (:id, :source, :source_id, :watchlist, :title, :description, :creator, :date, :published, :url, :thumbnail, :rights, :rights_status, :matched, :why, :status, :plan, :t, :t)`),
     status: db.prepare('UPDATE items SET status = ?, error = ?, updated_at = ? WHERE id = ?'),
     claim: db.prepare(`UPDATE items SET watchlist = :watchlist, rights = :rights, rights_status = :rights_status, matched = :matched, why = :why,
       status = :status, plan = :plan, tries = 0, error = NULL, updated_at = :t WHERE id = :id`),
@@ -129,7 +131,7 @@ function openCatalog(file, { now = () => Date.now() } = {}) {
       if (!STATUSES.includes(decision.status)) throw new Error(`Unknown status ${decision.status}`);
       q.insert.run({
         id, source: item.source, source_id: item.sourceId, watchlist, title: item.title ?? null, description: item.description ?? null,
-        creator: item.creator ?? null, date: item.date ?? null, published: item.published ?? null, url: item.url ?? null,
+        creator: item.creator ?? null, date: item.date ?? null, published: item.published ?? null, url: item.url ?? null, thumbnail: /^https:\/\//.test(item.thumbnail || '') ? item.thumbnail : null,
         rights: decision.rights?.text ?? item.rights ?? null, rights_status: decision.rights?.status ?? null,
         matched: JSON.stringify(decision.terms || []), why: decision.why ?? null, status: decision.status,
         plan: decision.plan ? JSON.stringify(decision.plan) : null, t: now(),
@@ -202,7 +204,7 @@ function openCatalog(file, { now = () => Date.now() } = {}) {
       if (text) { where.push("(title LIKE :text ESCAPE '\\' OR description LIKE :text ESCAPE '\\' OR source_id LIKE :text ESCAPE '\\')"); args.text = `%${String(text).replace(/[\\%_]/g, (c) => `\\${c}`)}%`; }
       const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
       const total = db.prepare(`SELECT COUNT(*) AS n FROM items ${w}`).get(args).n;
-      const rows = db.prepare(`SELECT id, source, source_id, watchlist, title, creator, date, published, url, rights_status, why, matched, status, review, review_by, tries, error, updated_at
+      const rows = db.prepare(`SELECT id, source, source_id, watchlist, title, creator, date, published, url, thumbnail, rights_status, why, matched, status, review, review_by, tries, error, updated_at
         FROM items ${w} ORDER BY updated_at DESC LIMIT :limit OFFSET :offset`).all({ ...args, limit: Math.min(200, Math.max(1, +limit || 50)), offset: Math.max(0, +offset || 0) });
       return { total, rows: rows.map(r => ({ ...r, matched: JSON.parse(r.matched || '[]') })) };
     },

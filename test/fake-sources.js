@@ -34,8 +34,45 @@ ${entries.map(e => ` <entry>
  </entry>`).join('\n')}
 </feed>`;
 
-async function startFake({ items = [], videos = [], channelId = 'UC' + 'a'.repeat(22) } = {}) {
-  const state = { items: [...items], videos, down: false, dropAfter: null, hits: [] };
+// A loc.gov film: the search result and the item record, with an MP4 viewing copy and a QuickTime master.
+function locItem(id, { title, date = '1900', rights = 'No known restrictions on publication.', restricted = false, downloadRestricted = false, size = 40000, seed = 11, subjects = [] }) {
+  const mp4 = bytes(size, seed), mov = bytes(size * 2, seed + 1);
+  const result = { id: `http://www.loc.gov/item/${id}/`, url: `https://www.loc.gov/item/${id}/`, title, date, description: [`<p>${title}, filmed ${date}.</p>`],
+    contributor: ['edison manufacturing co'], subject: subjects, partof: ['national screening room'], online_format: ['video', 'image'], access_restricted: restricted,
+    image_url: [`//tile.loc.gov/storage-services/service/mbrs/ntscrm/${id}/${id}.gif`] };
+  const record = { item: { title, date, rights: [`<p>${rights}</p>`], access_restricted: restricted },
+    resources: [{ download_restricted: downloadRestricted, files: [[
+      { mimetype: 'application/x-video', download: `{{BASE}}/files/${id}.mp4` },
+      { mimetype: 'video/mp4', size: mp4.length, url: `{{BASE}}/files/${id}.mp4` },
+      { mimetype: 'image/jpeg', size: 10, url: `{{BASE}}/files/${id}.jpg` },
+      { mimetype: 'video/quicktime', size: mov.length, url: `{{BASE}}/files/${id}.mov` },
+    ]] }] };
+  return { id, result, record, blobs: { [`${id}.mp4`]: mp4, [`${id}.mov`]: mov } };
+}
+
+// A Commons video file: imageinfo with licence, categories and Commons' SHA-1 (wrong on purpose with badSha1).
+function commonsFile(name, { licence = 'CC BY-SA 4.0', licenceUrl = 'https://creativecommons.org/licenses/by-sa/4.0', copyrighted = 'True', categories = [], date = '1965', size = 30000, seed = 21, badSha1 = false, timestamp = '2026-11-01T00:00:00Z' }) {
+  const b = bytes(size, seed), file = name.replace(/ /g, '_');
+  const meta = { LicenseShortName: licence, LicenseUrl: licenceUrl, Copyrighted: copyrighted, Categories: categories.join('|'), DateTimeOriginal: date, ImageDescription: `<p>${name}</p>`, Artist: '<a href="x">A. Filmmaker</a>' };
+  const page = { pageid: seed, ns: 6, title: `File:${name}`, imageinfo: [{ url: `{{BASE}}/files/${encodeURIComponent(file)}?utm_source=x`, descriptionurl: `https://commons.wikimedia.org/wiki/File:${file}`,
+    thumburl: `https://upload.wikimedia.org/thumb/${file}.jpg`, size: b.length, sha1: badSha1 ? '0'.repeat(40) : sha1(b), mime: 'video/webm', timestamp,
+    extmetadata: Object.fromEntries(Object.entries(meta).map(([k, v]) => [k, { value: v }])) }] };
+  return { name, page, blobs: { [file]: b } };
+}
+
+// An RSS 2.0 feed. Each entry: { guid, title, file (served from /files/), type, rights, length }.
+const rss = (entries, { rights = '' } = {}) => `<?xml version="1.0"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss/"><channel>
+<title>Test Museum: new films</title>${rights ? `<copyright>${rights}</copyright>` : ''}
+${entries.map(e => `<item><title><![CDATA[${e.title}]]></title><link>https://museum.example/films/${e.guid}</link><guid>${e.guid}</guid>
+<description>&lt;p&gt;${e.title}&lt;/p&gt;</description><pubDate>Mon, 30 Nov 2026 10:00:00 GMT</pubDate>${e.rights ? `<dc:rights>${e.rights}</dc:rights>` : ''}
+${e.file ? `<enclosure url="{{BASE}}/files/${e.file}" type="${e.type || 'video/mp4'}" length="${e.length || 111111}"/>` : ''}</item>`).join('\n')}
+</channel></rss>`;
+
+async function startFake({ items = [], videos = [], loc = [], commons = [], rssEntries = null, rssOptions = {}, files = {}, channelId = 'UC' + 'a'.repeat(22) } = {}) {
+  const state = { items: [...items], videos, loc, commons, commonsQueries: [], rss: rssEntries ? rss(rssEntries, rssOptions) : '', files: { ...files }, down: false, dropAfter: null, hits: [] };
+  for (const x of [...loc, ...commons]) Object.assign(state.files, x.blobs);
+  let base = '';
   const server = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x'); state.hits.push(u.pathname);
     if (state.down) { res.writeHead(503); return res.end('down'); }
@@ -46,9 +83,20 @@ async function startFake({ items = [], videos = [], channelId = 'UC' + 'a'.repea
     }
     let m = u.pathname.match(/^\/metadata\/(.+)$/);
     if (m) { const it = state.items.find(i => i.doc.identifier === decodeURIComponent(m[1])); res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify(it ? it.meta : {})); }
-    m = u.pathname.match(/^\/download\/([^/]+)\/(.+)$/);
+    // Library of Congress, Wikimedia Commons and a plain RSS feed. Fixtures say {{BASE}} where this server's address goes.
+    const json = (o) => { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify(o).replaceAll('{{BASE}}', base)); };
+    if (/^\/loc\/(film-and-videos|collections\/[\w-]+)\/$/.test(u.pathname)) {
+      const rows = +u.searchParams.get('c'), page = +u.searchParams.get('sp');
+      const results = state.loc.map(i => i.result).slice((page - 1) * rows, page * rows);
+      return json({ results, pagination: { next: page * rows < state.loc.length ? 'more' : null } });
+    }
+    m = u.pathname.match(/^\/loc\/item\/([^/]+)\/$/);
+    if (m) { const it = state.loc.find(i => i.id === decodeURIComponent(m[1])); if (!it) { res.writeHead(404); return res.end(); } return json(it.record); }
+    if (u.pathname === '/commons/api.php') { state.commonsQueries.push(Object.fromEntries(u.searchParams)); return json({ batchcomplete: true, query: { pages: state.commons.map(c => c.page) } }); }
+    if (u.pathname === '/rss.xml') { res.writeHead(200, { 'Content-Type': 'application/rss+xml' }); return res.end(state.rss.replaceAll('{{BASE}}', base)); }
+    m = u.pathname.match(/^\/download\/([^/]+)\/(.+)$/) || u.pathname.match(/^\/(files)\/(.+)$/);
     if (m) {
-      const it = state.items.find(i => i.doc.identifier === decodeURIComponent(m[1])); const b = it?.blobs[decodeURIComponent(m[2])];
+      const it = m[1] === 'files' ? { blobs: state.files } : state.items.find(i => i.doc.identifier === decodeURIComponent(m[1])); const b = it?.blobs[decodeURIComponent(m[2])];
       if (!b) { res.writeHead(404); return res.end(); }
       const range = (req.headers.range || '').match(/bytes=(\d+)-/);
       const from = range ? +range[1] : 0;
@@ -63,15 +111,17 @@ async function startFake({ items = [], videos = [], channelId = 'UC' + 'a'.repea
     res.writeHead(404); res.end();
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
-  const base = `http://127.0.0.1:${server.address().port}`;
+  base = `http://127.0.0.1:${server.address().port}`;
   return {
     state, base,
     endpoints: {
       ia: { search: `${base}/advancedsearch.php`, metadata: `${base}/metadata/`, download: `${base}/download/`, details: 'https://archive.org/details/' },
       youtube: { feed: `${base}/feeds/videos.xml?channel_id=`, site: `${base}/` },
+      loc: { site: `${base}/loc/` },
+      commons: { api: `${base}/commons/api.php`, page: 'https://commons.wikimedia.org/wiki/' },
     },
     close: () => new Promise(r => { server.closeAllConnections?.(); server.close(r); }),
   };
 }
 
-module.exports = { startFake, iaItem, bytes, md5, sha1, feed };
+module.exports = { startFake, iaItem, locItem, commonsFile, rss, bytes, md5, sha1, feed };

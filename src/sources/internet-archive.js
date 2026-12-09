@@ -14,11 +14,8 @@ const FIELDS = ['identifier', 'title', 'description', 'creator', 'date', 'public
 const VIDEO = /\.(mp4|m4v|mov|mkv|webm|ogv|avi|mpe?g|mxf|dv|wmv|mts)$/i;
 const ACCESS_FORMATS = ['h.264', 'h.264 hd', 'mpeg4', '512kb mpeg4', 'h.264 720p', 'h.264 480p'];
 
-const arr = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
-const first = (v) => arr(v)[0] ?? '';
-const plain = (html, n = 2000) => String(html ?? '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' ')
-  .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
-  .replace(/[ \t]+/g, ' ').trim().slice(0, n);
+const { arr, first, plain } = require('./text');
+const { classify } = require('../rights');
 
 function searchUrl(source, { since, rows = 100, page = 1 } = {}, ep = ENDPOINTS) {
   let q = `(${source.query})`;
@@ -71,8 +68,7 @@ function rights(meta) {
   const restricted = String(m['access-restricted-item']) === 'true' || meta?.is_dark === true;
   const text = [first(m.licenseurl), first(m.rights)].filter(Boolean).join(' | ');
   if (restricted) return { status: 'restricted', text: text || 'archive.org restricts access to this item' };
-  if (/creativecommons\.org\/(publicdomain|licenses)\//i.test(text) || /public\s*domain/i.test(text)) return { status: 'open', text };
-  return text ? { status: 'stated', text } : { status: 'not-stated', text: '' };
+  return classify(text);
 }
 
 const fileUrl = (id, name, endpoints = ENDPOINTS) => `${endpoints.download}${encodeURIComponent(id)}/${name.split('/').map(encodeURIComponent).join('/')}`;
@@ -97,4 +93,23 @@ function pickFiles(meta, copy = 'access', endpoints = ENDPOINTS) {
   return chosen.map(f => ({ name: f.name, kind: f.kind, size: f.size ? Number(f.size) : null, md5: f.md5 || null, sha1: f.sha1 || null, url: fileUrl(id, f.name, endpoints) }));
 }
 
-module.exports = { ENDPOINTS, searchUrl, normalize, discover, metadata, rights, pickFiles, fileUrl };
+// What to do with one item that matched the keywords: read its metadata for rights and files.
+async function decide(http, w, item, m, endpoints = ENDPOINTS) {
+  const meta = await metadata(http, item.sourceId, endpoints);
+  const r = rights(meta);
+  if (r.status === 'restricted') return { status: 'restricted', rights: r, terms: m.terms, why: `${m.why}; archive.org restricts access, so only the record is kept` };
+  const plan = pickFiles(meta, w.copy, endpoints);
+  if (!plan.length) return { status: 'catalogued', rights: r, terms: m.terms, why: w.copy === 'none' ? `${m.why}; this watchlist keeps records only` : `${m.why}; no video file to keep` };
+  return { status: 'queued', rights: r, terms: m.terms, why: m.why, plan };
+}
+
+module.exports = {
+  TYPE: 'internet-archive', KEY: 'ia', LABEL: 'Internet Archive',
+  usesCursor: true, // search is by publish date, so later runs ask only for what's newer
+  decideFetches: true, // decide() reads the item's metadata, so the runner pauses politely first
+  check: (s) => (String(s.query || '').trim() ? [] : ['source.query: an Internet Archive search, e.g. collection:prelinger AND texas']),
+  describe: (s) => `Internet Archive: ${s.query}`,
+  keeps: (w) => w.copy,
+  thumbnail: (id) => `https://archive.org/services/img/${encodeURIComponent(id)}`,
+  ENDPOINTS, searchUrl, normalize, discover, decide, metadata, rights, pickFiles, fileUrl,
+};

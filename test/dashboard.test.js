@@ -22,7 +22,7 @@ async function setup(t) {
     iaItem('openfilm', { title: 'Dallas open film', publicdate: '2026-12-03T00:00:00Z', licenseurl: 'http://creativecommons.org/publicdomain/mark/1.0/', seed: 3 }),
     iaItem('later', { title: 'Dallas later', publicdate: '2026-12-02T00:00:00Z', seed: 4 }),
   ] });
-  const ctx = openArchive(tmp('bs-dash-'), { endpoints: fake.endpoints });
+  const ctx = openArchive(tmp('bs-dash-'), { endpoints: fake.endpoints, retryMs: 1 });
   const w = { id: 'dallas', name: 'Dallas films', source: { type: 'internet-archive', query: 'dallas' }, include: ['dallas'], maxPerRun: 3 };
   ctx.config.save({ politeDelayMs: 0, minFreeGB: 0, watchlists: [w] });
   await runWatchlist(ctx, w);
@@ -136,5 +136,6 @@ test('catalogue: a version 1 catalogue is upgraded in place, keeping its items',
   assert.equal(c.db.prepare('PRAGMA user_version').get().user_version, VERSION);
   assert.equal(c.reviewCount(), 1);
   assert.equal(c.review('internet-archive:a', 'cleared', 'A').review, 'cleared');
+  assert.equal(VERSION, 3); assert.equal(c.get('internet-archive:a').thumbnail, null, 'schema 3 adds the thumbnail column to old items');
   c.close();
 });

@@ -1,7 +1,7 @@
 # Burrow Server
 
 A self-running archive of publicly available footage. Tell it what to look for, and it keeps watching
-**Internet Archive** searches and **YouTube channels** for new uploads that match your keywords. It keeps each
+**Internet Archive**, **YouTube**, the **Library of Congress**, **Wikimedia Commons** and **any RSS or Atom feed** for new footage that matches your keywords. It keeps each
 match with a record of where it came from, why it was kept, what the rights are, and checksums that prove the
 file hasn't changed since.
 
@@ -10,9 +10,9 @@ historical societies, university special collections, research labs, and persona
 
 | | |
 | --- | --- |
-| **Status** | 0.2.0: watch, select, keep, run on its own, and a dashboard for rights review ([roadmap](docs/roadmap.md)) |
+| **Status** | 0.3.0: five sources, runs on its own, and a dashboard for rights review ([roadmap](docs/roadmap.md)) |
 | **Stack** | Node.js 22+, built-in SQLite, [burrow-core](https://github.com/vanir-hiem/burrow-core) for settings, encrypted secrets and alerts. No other dependencies |
-| **Sources** | Internet Archive (search, metadata, files with MD5/SHA-1), YouTube channel feeds |
+| **Sources** | Internet Archive, YouTube, Library of Congress, Wikimedia Commons, any RSS/Atom feed ([details](#sources)) |
 | **My role** | Product owner: problem, requirements, design decisions, acceptance. Built by directing Claude Code (see [How this was built](#how-this-was-built)) |
 
 ## The problem
@@ -36,7 +36,7 @@ Skipped 9: "Archeologists Work And Make Discoveries In Downtown Dallas - Februar
 ```
 *(real output, Dec 8, 2026)*
 
-1. **Watchlists** say where to look: an Internet Archive search (`collection:prelinger AND texas`) or a YouTube channel.
+1. **Watchlists** say where to look: an Internet Archive search, a YouTube channel, a Library of Congress search, a Commons category or a feed ([sources](#sources)).
 2. **Keyword rules** say what to keep: whole words, phrases, wildcards, words to rule out, and a date range. Old footage titles usually carry their year, so YouTube items are dated from the title.
 3. **Every decision is written down**, the skips too: *"mentions "dallas""*, *"dated 1988, after 1985"*, *"archive.org restricts access, so only the record is kept"*.
 4. **Rights come first.** Each item is marked *open* (Creative Commons or public domain), *stated* (some other statement, kept with the file), *not stated* (flagged for a person to review) or *restricted* (only the record is kept; the file is never requested).
@@ -45,12 +45,30 @@ Skipped 9: "Archeologists Work And Make Discoveries In Downtown Dallas - Februar
 7. **It runs on its own.** `burrow-server start` runs each watchlist when due, pauses downloads when disk space runs low, and sends a phone alert if a source keeps failing.
 8. **Fixity checks.** `burrow-server verify` re-hashes every stored file and reports anything changed or missing.
 
-### YouTube: catalogue only, by default
+### YouTube and feeds: catalogue only, by default
 A channel's videos stay its owner's. burrow-server records each match (title, link, thumbnail, why it matched)
 without downloading it. A watchlist downloads only when it says `"download": true` **and**
 `"rightsConfirmed": true`, meaning the organisation running the archive has the right to keep copies (its own
 channel, or a written agreement). Even then the file comes from [yt-dlp](https://github.com/yt-dlp/yt-dlp),
-which you install yourself.
+which you install yourself. A feed's videos are kept when the feed gives an open licence, and otherwise follow the same rule.
+
+## Sources
+
+| Source | Watch | Rights | Files kept | Checked against |
+| --- | --- | --- | --- | --- |
+| **Internet Archive** | a search (`collection:prelinger AND texas`) | the item's licence or rights field; lending-library and TV items are *restricted* | viewing copy, originals, or both, plus archive.org's `_meta.xml` | archive.org's MD5 and SHA-1 |
+| **YouTube** | a channel's new uploads | stay with the channel | the record only, unless you hold the rights (`rightsConfirmed`, via yt-dlp) | |
+| **Library of Congress** | a loc.gov film and video search, or one collection | LoC's rights statement, for a person to read; `download_restricted` items are *restricted* | the MP4 viewing copy, the QuickTime master, or both, plus LoC's record as `loc-item.json` | SHA-256 on arrival (LoC publishes no checksums) |
+| **Wikimedia Commons** | a category (best: people have already sorted it) or a search | the file's licence; almost always *open* | the original file | Commons' SHA-1 |
+| **Any RSS or Atom feed** | a museum's or society's "new videos" feed | the feed's licence tags | the video only if the feed gives an open licence or you hold the rights; otherwise the record | SHA-256 on arrival |
+
+```
+burrow-server add-loc galveston-1900 "galveston" --include galveston,hurricane,storm --exclude "desert storm" --before 1930
+burrow-server add-commons galveston-videos --category "Videos of Galveston, Texas" --exclude pornographic
+burrow-server add-feed museum https://museum.example/films.rss --include texas
+```
+
+On a Commons keyword search, "dallas" also finds an adult film. A category is the better watch. Commons categories are searched like keywords, so `--exclude` can rule out whole categories as well as words.
 
 ## Try it
 
@@ -123,7 +141,7 @@ are in [docs/data-model.md](docs/data-model.md).
 npm test
 ```
 
-24 tests run offline against a local stand-in for archive.org and YouTube that can fail on purpose:
+31 tests run offline against local stand-ins for archive.org, YouTube, loc.gov, Commons and a feed, which can fail on purpose:
 - a download that drops halfway and resumes;
 - a corrupted file that never becomes an archive file and gives up after three tries;
 - a restricted item whose file is never requested;
@@ -135,7 +153,9 @@ npm test
 - the dashboard turning away other hosts, other sites and changes without its token;
 - a rights review recorded in the catalogue and in item.json;
 - a withdrawn item never downloading;
-- an old catalogue upgrading in place.
+- an old catalogue upgrading in place;
+- each new source end to end: a loc.gov file restricted from download is never requested, a Commons file with the wrong SHA-1 never becomes an archive file, an unlicensed feed video is only recorded, and a feed's placeholder file size isn't trusted;
+- dropped connections and busy sites tried again, missing pages not.
 
 CI runs them on Linux and Windows.
 

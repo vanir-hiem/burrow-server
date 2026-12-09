@@ -21,10 +21,11 @@ const crypto = require('crypto');
 const { withDefaults, runWatchlist, archiveRoot } = require('../runner');
 const { freeBytes } = require('../download');
 const { atomic } = require('burrow-core');
+const { sourceFor } = require('../sources');
 
 const PUBLIC = path.join(__dirname, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
-const CSP = "default-src 'self'; img-src 'self' https://archive.org https://*.archive.org https://i.ytimg.com https://*.ytimg.com; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+const CSP = "default-src 'self'; img-src 'self' https://archive.org https://*.archive.org https://i.ytimg.com https://*.ytimg.com https://tile.loc.gov https://upload.wikimedia.org; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 const SECURITY_HEADERS = { 'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', 'Cache-Control': 'no-store' };
 
 function nextDue(ctx, w) {
@@ -45,9 +46,9 @@ function summary(ctx) {
     review: ctx.catalog.reviewCount(), failed,
     watchlists: (ctx.config.get().watchlists || []).map(withDefaults).map(w => ({
       id: w.id, name: w.name || w.id, enabled: w.enabled, type: w.source.type,
-      where: w.source.type === 'youtube' ? `YouTube channel ${w.source.channel}` : `Internet Archive: ${w.source.query}`,
+      where: sourceFor(w.source.type)?.describe(w.source) || w.source.type,
       keywords: w.include, exclude: w.exclude, after: w.after || null, before: w.before || null, everyHours: w.everyHours,
-      keeps: w.source.type === 'youtube' ? (w.download && w.rightsConfirmed ? 'video (rights confirmed)' : 'record only') : w.copy,
+      keeps: sourceFor(w.source.type)?.keeps(w) || w.copy,
       counts: counts[w.id] || {}, lastRun: ctx.catalog.lastRun(w.id), nextDue: nextDue(ctx, w),
     })),
     runs: ctx.catalog.runs(8),

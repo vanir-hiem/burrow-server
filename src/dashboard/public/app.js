@@ -49,7 +49,7 @@ function until(t) {
 const LABEL = { stored: 'Stored', queued: 'Queued', catalogued: 'Record only', restricted: 'Restricted', skipped: 'Skipped', failed: 'Failed',
   open: 'Open licence', stated: 'Rights stated', 'not-stated': 'No rights statement', cleared: 'Cleared', withdrawn: 'Withdrawn' };
 const badge = (v) => (v ? h('span', { class: `badge b-${v}` }, LABEL[v] || v) : null);
-const thumb = (it) => (it.source === 'internet-archive' ? `https://archive.org/services/img/${encodeURIComponent(it.source_id)}`
+const thumb = (it) => (/^https:\/\//.test(it.thumbnail || '') ? it.thumbnail : it.source === 'internet-archive' ? `https://archive.org/services/img/${encodeURIComponent(it.source_id)}`
   : it.source === 'youtube' ? `https://i.ytimg.com/vi/${encodeURIComponent(it.source_id)}/hqdefault.jpg` : null);
 const reviewer = () => $('#reviewer').value.trim();
 
@@ -94,7 +94,7 @@ function paintSummary() {
       h('div', { class: 'foot' },
         h('span', {}, last ? `Last run ${ago(last.finished)}: ${last.new} new, ${last.stored} stored${last.error ? ' (failed)' : ''}` : 'Not run yet', h('br'), `Every ${w.everyHours} h · keeps: ${w.keeps}`, w.enabled ? ` · next ${until(w.nextDue)}` : ''),
         h('button', { class: 'ghost', disabled: S.running === w.id, onclick: (e) => runNow(w.id, e.currentTarget) }, S.running === w.id ? 'Running…' : 'Run now')));
-  }) : h('div', { class: 'empty' }, 'No watchlists yet. Add one with burrow-server add-ia or add-youtube.'));
+  }) : h('div', { class: 'empty' }, 'No watchlists yet. Add one with burrow-server add-ia, add-youtube, add-loc, add-commons or add-feed.'));
 
   clear($('#runs'), S.runs.length ? S.runs.map(r => h('tr', {},
     h('td', {}, r.watchlist), h('td', {}, r.finished ? ago(r.finished) : 'running or stopped'),

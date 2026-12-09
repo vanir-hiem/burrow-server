@@ -15,7 +15,7 @@ const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p));
 process.env.BURROW_SECRET_KEY = Buffer.alloc(32, 7).toString('base64');
 
 function archive(fake) {
-  const ctx = openArchive(tmp('bs-arc-'), { endpoints: fake.endpoints });
+  const ctx = openArchive(tmp('bs-arc-'), { endpoints: fake.endpoints, retryMs: 1 });
   ctx.config.save({ politeDelayMs: 0, minFreeGB: 0 });
   return ctx;
 }
@@ -110,7 +110,7 @@ test('youtube watchlist: catalogue only unless rights are confirmed; yt-dlp is h
 test('scheduler: runs what is due, then waits; a failing source raises one problem and clears it', async (t) => {
   const fake = await startFake({ items: [iaItem('dallas_parade', { title: 'Dallas parade', publicdate: '2026-12-05T00:00:00Z' })] }); t.after(fake.close);
   const alerts = [];
-  const ctx = openArchive(tmp('bs-sch-'), { endpoints: fake.endpoints, transports: [(e) => alerts.push(e)] }); t.after(() => ctx.close());
+  const ctx = openArchive(tmp('bs-sch-'), { endpoints: fake.endpoints, retryMs: 1, transports: [(e) => alerts.push(e)] }); t.after(() => ctx.close());
   ctx.config.save({ politeDelayMs: 0, minFreeGB: 0, watchlists: [{ id: 'dallas', source: { type: 'internet-archive', query: 'dallas' }, include: ['dallas'], everyHours: 6 }] });
 
   const s1 = await scheduler.tick(ctx);

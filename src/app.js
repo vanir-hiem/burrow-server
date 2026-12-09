@@ -10,7 +10,7 @@ const { userAgent } = require('./runner');
 
 function dataDir(dir) { return path.resolve(dir || process.env.BURROW_SERVER_HOME || 'archive-data'); }
 
-function openArchive(dir, { transports = [], endpoints, fetchImpl, runImpl } = {}) {
+function openArchive(dir, { transports = [], endpoints, fetchImpl, runImpl, retryMs = 2000 } = {}) {
   const d = dataDir(dir);
   fs.mkdirSync(d, { recursive: true });
   // Headless: secrets are AES-256-GCM with a key from BURROW_SECRET_KEY or <data>/secret.key (created, mode 600).
@@ -18,7 +18,7 @@ function openArchive(dir, { transports = [], endpoints, fetchImpl, runImpl } = {
   config.init();
   const store = core.createStore({ dir: d }); store.init();
   const errlog = core.createErrlog({ store, config });
-  const http = core.createHttp({ onError: errlog.record, userAgent: userAgent(config.get()) });
+  const http = retrying(core.createHttp({ onError: errlog.record, userAgent: userAgent(config.get()) }), { baseMs: retryMs });
   const notify = core.createNotifier({
     settings: () => config.get(), store,
     escalateAfterMin: () => config.get().ntfy?.afterMinutes ?? 30,
@@ -29,6 +29,22 @@ function openArchive(dir, { transports = [], endpoints, fetchImpl, runImpl } = {
     dir: d, config, store, errlog, http, notify, catalog, endpoints,
     fetch: fetchImpl || fetch, run: runImpl || core.run, lock: createLock(),
     close() { store.flush(); notify.stop(); catalog.close(); },
+  };
+}
+
+// Read requests are tried again when the connection drops, the site is briefly unavailable (502-504) or asks us to
+// slow down (429): up to two more
+// times, waiting 2 s then 4 s (or the site's Retry-After, at most 30 s). Other HTTP errors (404…) fail at once.
+function retrying(http, { tries = 3, baseMs = 2000, sleep = (ms) => new Promise(r => setTimeout(r, ms)) } = {}) {
+  return async (url, opts = {}) => {
+    for (let i = 1; ; i++) {
+      try { return await http(url, opts); } catch (e) {
+        const transient = [429, 502, 503, 504].includes(e.status) || (!e.status && e.name !== 'TimeoutError');
+        if (!transient || i >= tries) throw e;
+        const after = Number(e.headers?.get?.('retry-after'));
+        await sleep(Math.min(30000, after > 0 ? after * 1000 : baseMs * 2 ** (i - 1)));
+      }
+    }
   };
 }
 
@@ -44,4 +60,4 @@ function createLock() {
   return lock;
 }
 
-module.exports = { openArchive, dataDir, createLock };
+module.exports = { openArchive, dataDir, createLock, retrying };

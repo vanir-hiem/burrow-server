@@ -7,6 +7,7 @@ const { openArchive, dataDir } = require('../src/app');
 const { runWatchlist, verifyAll, validate, withDefaults, archiveRoot } = require('../src/runner');
 const scheduler = require('../src/scheduler');
 const yt = require('../src/sources/youtube');
+const { sourceFor } = require('../src/sources');
 const { ago } = require('burrow-core');
 const { createDashboard } = require('../src/dashboard/server');
 
@@ -15,6 +16,9 @@ const HELP = `burrow-server: archive publicly available footage, automatically.
   burrow-server init [--contact <email or URL>]       make a data folder here (or --dir / BURROW_SERVER_HOME)
   burrow-server add-ia <id> "<search>" [options]       watch an Internet Archive search
   burrow-server add-youtube <id> <@handle|link|UC…>    watch a YouTube channel's new uploads (catalogue only)
+  burrow-server add-loc <id> "<search>" [--collection <slug>]   watch Library of Congress films and videos
+  burrow-server add-commons <id> --category "<name>" | --search "<words>"   watch Wikimedia Commons videos
+  burrow-server add-feed <id> <feed address>           watch any RSS or Atom feed (videos kept only if openly licensed)
       options: --name "<name>"  --include word,"a phrase"  --exclude word  --after 1950  --before 1979
                --copy access|master|both|none  --every <hours>  --max <items per run>
   burrow-server list                                   the watchlists
@@ -90,14 +94,31 @@ async function main() {
         addWatch(ctx, watchFromOptions(id, { type: 'youtube', channel }, opt));
         break;
       }
+      case 'add-loc': {
+        const [id, query] = args; const collection = opt.collection && opt.collection !== true ? String(opt.collection) : undefined;
+        if (!id || (!query && !collection)) return fail('Usage: burrow-server add-loc <id> "<search>" [--collection <slug>]');
+        addWatch(ctx, watchFromOptions(id, { type: 'loc', ...(query ? { query } : {}), ...(collection ? { collection } : {}) }, opt));
+        break;
+      }
+      case 'add-commons': {
+        const [id] = args; const category = opt.category && opt.category !== true ? String(opt.category) : undefined, search = opt.search && opt.search !== true ? String(opt.search) : undefined;
+        if (!id || !(category || search)) return fail('Usage: burrow-server add-commons <id> --category "Videos of Dallas"  (or --search "<words>")');
+        addWatch(ctx, watchFromOptions(id, { type: 'commons', ...(category ? { category } : { search }) }, opt));
+        break;
+      }
+      case 'add-feed': {
+        const [id, url] = args; if (!id || !url) return fail('Usage: burrow-server add-feed <id> <feed address>');
+        addWatch(ctx, watchFromOptions(id, { type: 'feed', url }, opt));
+        break;
+      }
       case 'list': {
         const ws = ctx.config.get().watchlists || [];
-        if (!ws.length) console.log('No watchlists yet. Add one with add-ia or add-youtube.');
+        if (!ws.length) console.log('No watchlists yet. Add one with add-ia, add-youtube, add-loc, add-commons or add-feed.');
         for (const w0 of ws) {
           const w = withDefaults(w0), last = ctx.catalog.lastRun(w.id);
-          console.log(`${w.enabled ? '●' : '○'} ${w.id}  ${w.name}\n    ${w.source.type === 'youtube' ? `YouTube channel ${w.source.channel}` : `Internet Archive: ${w.source.query}`}`
+          console.log(`${w.enabled ? '●' : '○'} ${w.id}  ${w.name}\n    ${sourceFor(w.source.type)?.describe(w.source) || w.source.type}`
             + `\n    keywords: ${w.include.length ? w.include.join(', ') : '(everything)'}${w.exclude.length ? `  not: ${w.exclude.join(', ')}` : ''}${w.after || w.before ? `  dates: ${w.after || '…'} to ${w.before || '…'}` : ''}`
-            + `\n    every ${w.everyHours} h, copy: ${w.source.type === 'youtube' ? (w.download && w.rightsConfirmed ? 'video (rights confirmed)' : 'record only') : w.copy}; last run: ${last ? `${ago(Date.now() - last.finished)} ago` : 'never'}`);
+            + `\n    every ${w.everyHours} h, keeps: ${sourceFor(w.source.type)?.keeps(w) || w.copy}; last run: ${last ? `${ago(Date.now() - last.finished)} ago` : 'never'}`);
         }
         break;
       }
