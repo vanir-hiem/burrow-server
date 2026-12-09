@@ -17,6 +17,8 @@ Rules:
 - No torrent or peer-to-peer downloading.
 - Secrets (the ntfy topic) only through `config.setSecrets()` / `config.secret()`.
 
+Preservation (`src/bagit.js`, `src/fixity.js`): bags are copies, made only from rights-cleared or open items, after checking each file's stored SHA-256; the CI bagit job validates them with bagit-python. Fixity never deletes or repairs; it reports and alerts.
+
 Running as a server (`Dockerfile`, `compose.yaml`, `deploy/`): CI runs each for real (the docker and systemd jobs); keep them passing. The dashboard may listen on 0.0.0.0 only with an allow-host list, never without.
 
 Dashboard (`src/dashboard/`):

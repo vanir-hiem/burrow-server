@@ -39,7 +39,7 @@ erDiagram
   events {
     int t
     text item_id
-    text action "found | skipped | claimed | stored | download-failed | retry | rights-cleared | rights-withdrawn | verified | fixity-failed"
+    text action "found | skipped | claimed | stored | download-failed | retry | rights-cleared | rights-withdrawn | verified | fixity-failed | bagged"
     text detail
   }
 ```

@@ -85,3 +85,20 @@ jobs:
           sudo systemctl stop burrow-server
           sudo journalctl -u burrow-server --no-pager | tail -5
           sudo journalctl -u burrow-server --no-pager | grep -q Stopped
+
+  bagit:
+    # An independent check: the bags are validated by the Library of Congress's bagit-python, not only by our own code.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Make sample bags (one file name has spaces, a comma and a percent sign)
+        run: node scripts/sample-bag.js bags
+      - name: Validate them with bagit-python (Library of Congress)
+        run: |
+          python3 -m pip install --quiet bagit
+          for b in bags/*/*; do bagit.py --validate "$b"; done

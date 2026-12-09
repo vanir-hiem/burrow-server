@@ -10,7 +10,7 @@ historical societies, university special collections, research labs, and persona
 
 | | |
 | --- | --- |
-| **Status** | 0.4.0: five sources, a dashboard for rights review, and a real server setup (Docker with Jellyfin, a Linux service or a Windows task) ([roadmap](docs/roadmap.md)) |
+| **Status** | 0.5.0: five sources, a dashboard for rights review, a real server setup, and preservation hand-off (BagIt for Archivematica, scheduled fixity checks) ([roadmap](docs/roadmap.md)) |
 | **Stack** | Node.js 22+, built-in SQLite, [burrow-core](https://github.com/vanir-hiem/burrow-core) for settings, encrypted secrets and alerts. No other dependencies |
 | **Sources** | Internet Archive, YouTube, Library of Congress, Wikimedia Commons, any RSS/Atom feed ([details](#sources)) |
 | **My role** | Product owner: problem, requirements, design decisions, acceptance. Built by directing Claude Code (see [How this was built](#how-this-was-built)) |
@@ -132,6 +132,26 @@ docker compose up -d
 - **Health:** `GET /api/health` answers `{ ok, version, running }` and nothing about what's in the archive. Docker's `HEALTHCHECK` uses it.
 - **Backups:** `burrow-server backup <folder>` copies the catalogue while it keeps running, plus the settings and encrypted secrets, and checks the copy's integrity. The encryption key is left out unless you add `--with-key`. Footage isn't included: copy `archive/` with your usual tools and run `verify` on the copy.
 
+## Handing off to preservation
+
+burrow-server finds and keeps footage. Long-term preservation (format migration, AIPs, PREMIS) belongs to a preservation system such as Archivematica. This is the hand-off.
+
+```
+burrow-server bag D:\Transfers --organisation "Dallas Historical Society"
+BAGGED   commons:USS Texas at Grants Tomb, 1898.ogv  (3 files, valid)
+skipped  loc:00694277: rights not yet reviewed (clear it in the dashboard, or use --include-unreviewed)
+```
+*(real output)*
+
+- **One BagIt bag per item** ([RFC 8493](https://www.rfc-editor.org/rfc/rfc8493)): SHA-256 and SHA-512 manifests, a tag manifest, and `bag-info.txt` with the organisation, contact, the item's id and `Payload-Oxum`.
+- **Laid out for Archivematica's "Unzipped bag" transfer:** footage in `data/objects/`, and in `data/metadata/` a Dublin Core `metadata.csv` (title, creator, date, description, source, rights and the review decision), `item.json`, and the source's own record.
+- **Rights first, again:** only items whose licence is open, or that a person cleared in the rights review, are bagged. Withdrawn items never are.
+- **Checked before it leaves:** every file is compared with the SHA-256 taken when it was stored, so a file that has changed on disk is refused, not bagged. Bags are copies, appear whole or not at all, and never overwrite an earlier bag.
+- **Checked independently:** CI validates sample bags with the Library of Congress's [bagit-python](https://github.com/LibraryOfCongress/bagit-python), including a file name with spaces, a comma and a `%`. They follow Archivematica's documented bag layout, but haven't yet been through a real Archivematica instance; that belongs to the pilot.
+
+### Scheduled fixity checks
+Every 30 days (`fixityEveryDays`), `start` re-hashes every stored file against the checksum taken when it was stored, and writes `reports/fixity-<date>.txt` and `.json`. Anything changed or missing raises a problem with a phone alert, and the next clean check clears it. Nothing is deleted or repaired automatically: the report says what to restore. The dashboard shows the last result; `burrow-server verify --report` runs one now. On a new or upgraded archive, the first check comes 30 days after first start, so an archive with terabytes already on disk doesn't start re-hashing at once.
+
 ## What you get on disk
 
 ```
@@ -140,6 +160,7 @@ archive-data/
   secrets.bin, secret.key  the ntfy topic, AES-256-GCM encrypted
   catalog.db               every item seen, every file kept, every run and event (SQLite)
   status.json              last state, for monitoring
+  reports/                 fixity-<date>.txt and .json from each scheduled check
   archive/
     texas-home-movies/
       208464_Garcia_Collection_006195/
@@ -164,7 +185,7 @@ are in [docs/data-model.md](docs/data-model.md).
 npm test
 ```
 
-34 tests run offline against local stand-ins for archive.org, YouTube, loc.gov, Commons and a feed, which can fail on purpose:
+37 tests run offline against local stand-ins for archive.org, YouTube, loc.gov, Commons and a feed, which can fail on purpose:
 - a download that drops halfway and resumes;
 - a corrupted file that never becomes an archive file and gives up after three tries;
 - a restricted item whose file is never requested;
@@ -181,7 +202,9 @@ npm test
 - dropped connections and busy sites tried again, missing pages not;
 - movie.nfo files that are valid XML and change when a rights review does, backups that leave out the key, and a dashboard that listens everywhere but answers only to its own names.
 
-CI also builds the Docker image and runs it until Docker reports it healthy, installs and starts the systemd service, and dry-runs the Windows script.
+Plus bags that validate, refuse a changed file and leave nothing half-made, and fixity checks that alert and clear.
+
+CI also validates sample bags with the Library of Congress's bagit-python, builds the Docker image and runs it until Docker reports it healthy, installs and starts the systemd service, and dry-runs the Windows script.
 
 CI runs them on Linux and Windows.
 

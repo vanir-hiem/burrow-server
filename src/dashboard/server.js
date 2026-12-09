@@ -47,6 +47,7 @@ function summary(ctx) {
     problems: ctx.notify.getProblems().map(p => ({ title: p.title, message: p.message, since: p.since })),
     running: ctx.lock?.busy || null,
     review: ctx.catalog.reviewCount(), failed,
+    fixity: ctx.store.get('fixity.last') || null, fixityEveryDays: ctx.config.get().fixityEveryDays,
     watchlists: (ctx.config.get().watchlists || []).map(withDefaults).map(w => ({
       id: w.id, name: w.name || w.id, enabled: w.enabled, type: w.source.type,
       where: sourceFor(w.source.type)?.describe(w.source) || w.source.type,

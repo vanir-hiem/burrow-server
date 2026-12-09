@@ -19,6 +19,15 @@ function h(tag, attrs = {}, ...kids) {
 }
 // Only https links are shown at all; anything else (javascript:, data:, http:) is left out, not shown as dead text.
 const sourceLink = (url) => (/^https:\/\//i.test(url || '') ? h('a', { href: url }, 'Open at the source ↗') : null);
+// The last scheduled fixity check: every stored file re-hashed against the checksum taken when it was stored.
+function fixityCard(S) {
+  const f = S.fixity, every = S.fixityEveryDays;
+  if (!f) return h('div', { class: 'stat' }, h('span', { class: 'n' }, '–'), h('small', {}, every > 0 ? `fixity: first full check within ${every} days` : 'fixity checks are off'));
+  const bad = f.changed + f.missing;
+  return h('div', { class: `stat ${bad ? 'bad' : ''}` }, h('span', { class: 'n' }, bad ? bad : '✓'),
+    h('small', {}, bad ? `files changed or missing (see ${f.report})` : `all ${f.checked} files unchanged`), h('br'),
+    h('small', {}, `fixity checked ${ago(Date.parse(f.at))}`));
+}
 const clear = (el, ...kids) => { el.replaceChildren(...kids.flat().filter(k => k != null && k !== false)); return el; };
 
 async function api(path, body) {
@@ -80,7 +89,8 @@ function paintSummary() {
     h('div', { class: 'stat' }, h('span', { class: 'n' }, gb(S.size.bytes)), h('small', {}, `${S.size.files} files kept, checksummed`)),
     h('div', { class: `stat ${low ? 'warn' : ''}` }, h('span', { class: 'n' }, gb(S.freeBytes)), h('small', {}, low ? `free: downloads paused under ${S.minFreeGB} GB` : 'free on the archive disk')),
     h('div', { class: `stat ${S.review ? 'warn' : ''}` }, h('span', { class: 'n' }, S.review), h('small', {}, 'items need a rights review'), S.review ? h('div', {}, h('button', { class: 'ghost', onclick: () => show('review') }, 'Review now')) : null),
-    h('div', { class: `stat ${S.failed ? 'bad' : ''}` }, h('span', { class: 'n' }, S.failed), h('small', {}, 'downloads failed'), S.failed ? h('div', {}, h('button', { class: 'ghost', onclick: () => show('failed') }, 'See them')) : null));
+    h('div', { class: `stat ${S.failed ? 'bad' : ''}` }, h('span', { class: 'n' }, S.failed), h('small', {}, 'downloads failed'), S.failed ? h('div', {}, h('button', { class: 'ghost', onclick: () => show('failed') }, 'See them')) : null),
+    fixityCard(S));
 
   clear($('#watchlists'), S.watchlists.length ? S.watchlists.map(w => {
     const c = w.counts, last = w.lastRun;

@@ -3,6 +3,7 @@
 // one at a time, and watches itself:
 //  - low disk:      a problem while free space is under minFreeGB (downloads pause on their own)
 //  - source failing: a problem after 2 failed runs in a row of one watchlist, cleared by the next good run
+//  - fixity:        every fixityEveryDays, re-check every stored file and write reports/fixity-<date>.txt
 // Problems go to the notifier (ntfy phone push after ntfy.afterMinutes) and to status.json for a dashboard.
 // Stopping (Ctrl+C, service stop) mid-download is safe: the .part file resumes next run.
 const fs = require('fs');
@@ -10,6 +11,7 @@ const path = require('path');
 const { runWatchlist, withDefaults, archiveRoot } = require('./runner');
 const { freeBytes } = require('./download');
 const { atomic } = require('burrow-core');
+const { fixityDue, runFixity } = require('./fixity');
 
 function due(ctx, w, now = Date.now()) {
   const last = ctx.catalog.lastRun(w.id);
@@ -49,6 +51,10 @@ async function tick(ctx, { log = () => {}, now = Date.now() } = {}) {
       if (fails[w.id] >= 2) ctx.notify.problem(`source:${w.id}`, `${w.name || w.id} is failing`, e.message);
     }
     ctx.store.set('fails', fails);
+  }
+  if (fixityDue(ctx, now)) {
+    log('fixity check');
+    try { const f = await runFixity(ctx, { log: (l) => log(`  ${l}`) }); log(`  ${f.unchanged} unchanged, ${f.changed.length} changed, ${f.missing.length} missing`); } catch (e) { ctx.errlog.record('fixity check', e); }
   }
   ctx.store.set('heartbeat', Date.now());
   return writeStatus(ctx);

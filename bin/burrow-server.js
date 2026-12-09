@@ -12,6 +12,8 @@ const { ago } = require('burrow-core');
 const { createDashboard } = require('../src/dashboard/server');
 const { writeNfo } = require('../src/jellyfin');
 const { backup } = require('../src/backup');
+const { bagMany, validateBag } = require('../src/bagit');
+const { runFixity } = require('../src/fixity');
 
 const HELP = `burrow-server: archive publicly available footage, automatically.
 
@@ -31,7 +33,9 @@ const HELP = `burrow-server: archive publicly available footage, automatically.
       dashboard options: --port 8420  --host 127.0.0.1 (this computer only; give this computer's LAN address to share it)
                --allow-host name:port,…  other names it answers to (needed with --host 0.0.0.0, e.g. in Docker)
   burrow-server status                                 what's in the archive, last runs, problems
-  burrow-server verify                                 re-check every stored file against its checksum
+  burrow-server verify [--report]                      re-check every stored file against its checksum (--report: write reports/fixity-<date>)
+  burrow-server bag <folder> [--watchlist <id>] [--item <source:id>] [--include-unreviewed]
+                                                       BagIt bags (one per item) for Archivematica or another preservation system
   burrow-server item <source:id>                       one item: its record, files and history
   burrow-server backup <folder> [--with-key]           copy the catalogue, settings and encrypted secrets (not the footage)
   burrow-server jellyfin                               (re)write movie.nfo beside every stored item, for Jellyfin
@@ -176,6 +180,12 @@ async function main() {
         break;
       }
       case 'verify': {
+        if (opt.report) {
+          const f = await runFixity(ctx, { log: console.log });
+          console.log(`${f.unchanged} unchanged, ${f.changed.length} changed, ${f.missing.length} missing. Report: ${path.join(ctx.dir, 'reports', `fixity-${f.at.slice(0, 10)}.txt`)}`);
+          if (f.changed.length || f.missing.length) process.exitCode = 2;
+          break;
+        }
         console.log('Re-checking every stored file…');
         const r = await verifyAll(ctx, { log: console.log });
         console.log(`${r.ok} unchanged, ${r.bad} changed, ${r.missing} missing.`);
@@ -199,6 +209,18 @@ ${r.items} items, ${r.files} files; the copy passed SQLite's integrity check.`);
         const root = archiveRoot(ctx); let n = 0;
         for (const id of [...new Set(ctx.catalog.allFiles().map(f => f.item_id))]) if (writeNfo(root, ctx.catalog.get(id), ctx.catalog.files(id))) n++;
         console.log(`Wrote movie.nfo for ${n} stored item${n === 1 ? '' : 's'}. In Jellyfin, add a Movies library at ${root} (in Docker: /media/archive).`);
+        break;
+      }
+      case 'bag': {
+        if (!args[0]) return fail('Usage: burrow-server bag <folder> [--watchlist <id>] [--item <source:id>] [--include-unreviewed]');
+        const str = (k) => (opt[k] && opt[k] !== true ? String(opt[k]) : undefined);
+        const res = await bagMany(ctx, args[0], { watchlist: str('watchlist'), ids: str('item') ? [str('item')] : undefined, includeUnreviewed: !!opt['include-unreviewed'], organisation: str('organisation') });
+        for (const r of res) {
+          if (r.bag && !r.skipped) { const p = validateBag(r.bag); console.log(`BAGGED   ${r.id}  (${r.files} files${p.length ? `; CHECK FAILED: ${p.join(', ')}` : ', valid'})`); if (p.length) process.exitCode = 2; }
+          else if (r.error) { console.log(`FAILED   ${r.id}: ${r.error}`); process.exitCode = 2; }
+          else console.log(`skipped  ${r.id}: ${r.skipped}`);
+        }
+        console.log(`${res.filter(r => r.bag && !r.skipped).length} bag(s) in ${path.resolve(args[0])}. In Archivematica, start a transfer of type "Unzipped bag" from each folder.`);
         break;
       }
       case 'set-secret': {
