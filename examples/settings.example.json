@@ -1,0 +1,38 @@
+{
+  "archiveDir": "archive",
+  "contact": "archives@example.org",
+  "checkEveryMinutes": 15,
+  "minFreeGB": 20,
+  "maxItemGB": 10,
+  "politeDelayMs": 1500,
+  "ntfy": { "server": "https://ntfy.sh", "afterMinutes": 30 },
+  "watchlists": [
+    {
+      "id": "smu-jones",
+      "name": "SMU Jones Film: Dallas newsreels, 1950 to 1985",
+      "source": { "type": "youtube", "channel": "UC525GtyXp_qqNW4ptnVTn2Q" },
+      "include": ["dallas", "fair park", "deep ellum", "oak cliff"],
+      "exclude": ["football"],
+      "after": "1950",
+      "before": "1985",
+      "everyHours": 6
+    },
+    {
+      "id": "texas-home-movies",
+      "name": "Prelinger home movies that mention Texas",
+      "source": { "type": "internet-archive", "query": "collection:prelinger AND texas", "mediatype": "movies" },
+      "include": ["texas", "dallas", "houston", "san antonio"],
+      "copy": "access",
+      "maxPerRun": 5,
+      "everyHours": 24
+    },
+    {
+      "id": "our-own-channel",
+      "name": "Our society's own YouTube uploads (we hold the rights)",
+      "enabled": false,
+      "source": { "type": "youtube", "channel": "UCxxxxxxxxxxxxxxxxxxxxxx" },
+      "download": true,
+      "rightsConfirmed": true
+    }
+  ]
+}

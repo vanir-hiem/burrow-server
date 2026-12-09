@@ -1,0 +1,17 @@
+{
+  "name": "burrow-server",
+  "version": "0.1.0",
+  "description": "A self-running archive of publicly available footage: watch Internet Archive searches and YouTube channels for keywords, keep matches with checksums and provenance.",
+  "bin": { "burrow-server": "bin/burrow-server.js" },
+  "main": "src/runner.js",
+  "scripts": {
+    "test": "node --test",
+    "start": "node bin/burrow-server.js start"
+  },
+  "engines": { "node": ">=22.13" },
+  "author": "vanir-hiem",
+  "license": "MIT",
+  "dependencies": {
+    "burrow-core": "github:vanir-hiem/burrow-core#v1.1.0"
+  }
+}

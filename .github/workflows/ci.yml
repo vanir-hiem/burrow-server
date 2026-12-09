@@ -1,0 +1,26 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [22, 24]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      # burrow-core is a public GitHub dependency (package-lock pins the commit); fetch it over HTTPS.
+      - name: Access to burrow-core
+        run: git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
+      - name: Install (locked versions, no install scripts)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Tests (offline, against a local stand-in for the sources)
+        run: npm test
+      - name: The command line starts
+        run: node bin/burrow-server.js help
