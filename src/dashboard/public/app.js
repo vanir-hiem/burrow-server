@@ -223,6 +223,10 @@ async function refresh() {
   await refreshSummary();
   try { if (tab === 'review') await loadReview(); else if (tab === 'items') await loadItems(); else if (tab === 'failed') await loadFailed(); } catch (e) { toast(e.message); }
 }
+// Glass look: a choice for this browser only, nothing on the server changes.
+function paintLook(on) { document.documentElement.dataset.look = on ? 'glass' : ''; if (!on) delete document.documentElement.dataset.look; $('#look').setAttribute('aria-pressed', String(on)); }
+paintLook(localStorage.getItem('burrow.look') === 'glass');
+$('#look').addEventListener('click', () => { const on = !document.documentElement.dataset.look; localStorage.setItem('burrow.look', on ? 'glass' : 'classic'); paintLook(on); });
 const savedName = localStorage.getItem('burrow.reviewer'); if (savedName) $('#reviewer').value = savedName;
 $('#reviewer').addEventListener('change', () => localStorage.setItem('burrow.reviewer', reviewer()));
 setInterval(refreshSummary, 15000);
