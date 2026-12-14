@@ -10,7 +10,7 @@ historical societies, university special collections, research labs, and persona
 
 | | |
 | --- | --- |
-| **Status** | 0.6.1: five sources, a dashboard for rights review, a real server setup, preservation hand-off (BagIt for Archivematica, scheduled fixity checks), and a [pilot plan](docs/pilot-plan.md) with measures counted from the archive ([roadmap](docs/roadmap.md)) |
+| **Status** | 0.7.0: five sources, a dashboard for rights review, a real server setup, preservation hand-off (BagIt for Archivematica, scheduled fixity checks), and a [pilot plan](docs/pilot-plan.md) with measures counted from the archive ([roadmap](docs/roadmap.md)) |
 | **Stack** | Node.js 22+, built-in SQLite, [burrow-core](https://github.com/vanir-hiem/burrow-core) for settings, encrypted secrets and alerts. No other dependencies |
 | **Sources** | Internet Archive, YouTube, Library of Congress, Wikimedia Commons, any RSS/Atom feed ([details](#sources)) |
 | **My role** | Product owner: problem, requirements, design decisions, acceptance. Built by directing Claude Code (see [How this was built](#how-this-was-built)) |
