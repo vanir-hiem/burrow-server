@@ -9,7 +9,7 @@ const { atomic } = require('burrow-core');
 
 const median = (xs) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
-function pilotReport(ctx, { since, until = Date.now(), minutesPerItem = null } = {}) {
+function pilotReport(ctx, { since, until = Date.now() + 1, minutesPerItem = null } = {}) {
   const db = ctx.catalog.db;
   const from = since ?? (db.prepare('SELECT MIN(started) AS t FROM runs').get().t || until);
   const one = (sql, ...a) => db.prepare(sql).get(from, until, ...a);

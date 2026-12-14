@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased: Glass look for the dashboard
+- A **Glass** button in the dashboard's top bar switches to a Liquid Glass look: frosted stats, watchlists, tables, review cards and item drawer over a soft teal-and-sand wash, a floating top bar and pill buttons. Light glass by day, dark glass when the computer asks for dark. The choice is kept in that browser only; nothing on the server changes.
+
 ## 0.6.1 (2026-12-08): checked with a real Jellyfin
 - Tested against Jellyfin 10.11.1 (a throwaway instance on its own data folder) with two stored films: title, year, source, credits, keywords, the burrow id, provenance and rights all show.
 - Fixed: Jellyfin splits a name at / and |, so "J. Stuart Blackton and/or Albert E. Smith" became two people. Credits are now written as one name each ("... or ...", commas).

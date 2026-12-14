@@ -105,3 +105,5 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 .wl .foot button,.stat button{white-space:nowrap}
 th.num{text-align:right}
 .card .thumb.broken{visibility:hidden}
+.looktog{margin-left:auto}.running:not([hidden])+.looktog{margin-left:0}
+.looktog[aria-pressed="true"]{background:var(--soft)}
