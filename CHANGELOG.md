@@ -1,9 +1,12 @@
 # Changelog
 
-## 0.6.2 (2026-12-08): checked in a real Archivematica
+## 0.7.1 (2026-12-21): checked in a real Archivematica
 - New CI workflow (`archivematica.yml`): builds Archivematica 1.18.0 from Artefactual's Docker setup and sends sample bags with real MP4 footage through it as *Unzipped bag* transfers via the API (processing configuration "automated"). `scripts/archivematica-check.js` reads each stored AIP's METS and checks: bag verification passed, no job failed, every object's SHA-256 matches ours, `metadata.csv` became the Dublin Core (title and identifier), `item.json` is in the AIP, and preservation planning ran. All pass for both bags, including the file name with spaces, a comma and a `%`. Runs when the hand-off changes, monthly, and by hand.
 - Found along the way: Archivematica 1.18's format policy keeps MPEG-4 as it is (no preservation copy), and its pinned ClamAV image tag has been pruned from Docker Hub (the workflow uses ClamAV's maintained 1.4 tag).
 - `scripts/sample-bag.js` takes `SAMPLE_VIDEO=<file>` for real footage. The offline stand-in's `_meta.xml` now has an XML declaration, as archive.org's do.
+
+## 0.7.0 (2026-12-14): Glass look for the dashboard
+- A **Glass** button in the dashboard's top bar switches to a Liquid Glass look: frosted stats, watchlists, tables, review cards and item drawer over a soft teal-and-sand wash, a floating top bar and pill buttons. Light glass by day, dark glass when the computer asks for dark. The choice is kept in that browser only; nothing on the server changes.
 
 ## 0.6.1 (2026-12-08): checked with a real Jellyfin
 - Tested against Jellyfin 10.11.1 (a throwaway instance on its own data folder) with two stored films: title, year, source, credits, keywords, the burrow id, provenance and rights all show.

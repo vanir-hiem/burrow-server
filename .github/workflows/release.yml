@@ -1,0 +1,44 @@
+# Run it from GitHub: Actions → Release → Run workflow (leave the box empty for the version in package.json). A pushed v* tag also works.
+# Runs the tests, then publishes a GitHub release with a source archive and its checksum. The notes are the matching
+# "## <version> (" section of CHANGELOG.md. To run the server, see the README (Docker, systemd or `node bin/burrow-server.js`).
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release. Leave empty for the version in package.json'
+        required: false
+        default: ''
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Access to burrow-core
+        run: git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
+      - name: Pick the version
+        run: |
+          V="${{ inputs.version }}"; V="${V#v}"
+          if [ -z "$V" ]; then case "$GITHUB_REF_NAME" in v*) V="${GITHUB_REF_NAME#v}";; *) V=$(node -p "require('./package.json').version");; esac; fi
+          test "$(node -p "require('./package.json').version")" = "$V" || { echo "::error::package.json is $(node -p "require('./package.json').version"), not $V. Run this from the commit that has version $V."; exit 1; }
+          echo "V=$V" >> "$GITHUB_ENV"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - name: Source archive and checksum
+        run: |
+          git archive --format=tar.gz --prefix="burrow-server-$V/" -o "burrow-server-$V.tar.gz" HEAD
+          sha256sum "burrow-server-$V.tar.gz" > "burrow-server-$V.tar.gz.sha256"
+          echo "SUM=$(cut -d' ' -f1 burrow-server-$V.tar.gz.sha256)" >> "$GITHUB_ENV"
+      - name: Publish
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          NOTES=$(awk -v v="$V" 'index($0, "## " v " (")==1 {f=1; next} /^## / {f=0} f' CHANGELOG.md)
+          [ -n "$NOTES" ] || echo "::warning::CHANGELOG.md has no '## $V (' section, so the release notes are empty."
+          printf '%s\n\nSHA-256 of the archive: %s\n' "$NOTES" "$SUM" > notes.md
+          gh release create "v$V" --target "$GITHUB_SHA" "burrow-server-$V.tar.gz" "burrow-server-$V.tar.gz.sha256" --title "$V" --notes-file notes.md
