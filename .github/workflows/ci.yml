@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-      # burrow-core is a public GitHub dependency (package-lock pins the commit); fetch it over HTTPS.
+      # burrow-core and burrow-ui are public GitHub dependencies (package-lock pins the commits); fetch them over HTTPS.
       - name: Access to burrow-core
         run: git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
       - name: Install (locked versions, no install scripts)

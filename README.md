@@ -10,8 +10,8 @@ historical societies, university special collections, research labs, and persona
 
 | | |
 | --- | --- |
-| **Status** | 0.7.1: five sources, a dashboard for rights review, a real server setup, preservation hand-off (BagIt bags checked in a real Archivematica, scheduled fixity checks), and a [pilot plan](docs/pilot-plan.md) with measures counted from the archive ([roadmap](docs/roadmap.md)) |
-| **Stack** | Node.js 22+, built-in SQLite, [burrow-core](https://github.com/vanir-hiem/burrow-core) for settings, encrypted secrets and alerts. No other dependencies |
+| **Status** | 0.8.0: five sources, a dashboard for rights review, a real server setup, preservation hand-off (BagIt bags checked in a real Archivematica, scheduled fixity checks), and a [pilot plan](docs/pilot-plan.md) with measures counted from the archive ([roadmap](docs/roadmap.md)) |
+| **Stack** | Node.js 22+, built-in SQLite, [burrow-core](https://github.com/vanir-hiem/burrow-core) for settings, encrypted secrets and alerts, [burrow-ui](https://github.com/vanir-hiem/burrow-ui) for the dashboard's look. No other dependencies |
 | **Sources** | Internet Archive, YouTube, Library of Congress, Wikimedia Commons, any RSS/Atom feed ([details](#sources)) |
 | **My role** | Product owner: problem, requirements, design decisions, acceptance. Built by directing Claude Code (see [How this was built](#how-this-was-built)) |
 
@@ -98,6 +98,7 @@ file with both kinds of watchlist is in [examples/settings.example.json](example
 - **Rights review**: everything kept, or about to be, whose source gives no rights statement, or one a person should read. A reviewer clears it ("rights are fine: keep") or withdraws it, with their name and a note. The decision goes in the catalogue's history and in the item's `item.json`. A withdrawn item is never downloaded; files already on disk are never deleted by the program.
 - **Items**: search and filter everything the archive has seen, including what it skipped and why. Each item opens to its record, files with checksums and verification, and full history.
 - **Failed**: downloads that failed three times, with **Retry**.
+- **Look** (top right): nine skins, the wave outline and the magnetic feel, each with a switch. It opens in Paper, light or dark as your computer asks. The choice stays in that browser; nothing on the server changes.
 
 ![Dashboard: rights review](docs/screenshots/dashboard-review.png)
 
@@ -196,7 +197,7 @@ are in [docs/data-model.md](docs/data-model.md).
 npm test
 ```
 
-38 tests run offline against local stand-ins for archive.org, YouTube, loc.gov, Commons and a feed, which can fail on purpose:
+39 tests run offline against local stand-ins for archive.org, YouTube, loc.gov, Commons and a feed, which can fail on purpose:
 - a download that drops halfway and resumes;
 - a corrupted file that never becomes an archive file and gives up after three tries;
 - a restricted item whose file is never requested;
@@ -231,7 +232,7 @@ commits it wrote.
 
 ## Family of apps
 [burrow-core](https://github.com/vanir-hiem/burrow-core) (shared foundation: settings, encrypted secrets,
-alerts) · [burrow-buddy](https://github.com/vanir-hiem/burrow-buddy) · [burrow-hub](https://github.com/vanir-hiem/burrow-hub)
+alerts) · [burrow-ui](https://github.com/vanir-hiem/burrow-ui) (shared look) · [burrow-buddy](https://github.com/vanir-hiem/burrow-buddy) · [burrow-hub](https://github.com/vanir-hiem/burrow-hub)
 
 ## License
 MIT. The footage you archive keeps its own rights; burrow-server records them but doesn't change them.

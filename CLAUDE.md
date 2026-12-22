@@ -1,6 +1,6 @@
 # Burrow Server
 
-A self-running archive of public footage (Node 22.13+, plain JS, built-in SQLite, burrow-core). Public repo.
+A self-running archive of public footage (Node 22.13+, plain JS, built-in SQLite, burrow-core, burrow-ui for the dashboard). Public repo.
 
 - Check: `npm test` (offline; `test/fake-sources.js` stands in for archive.org, YouTube, loc.gov, Commons and a feed). Add a test for every rule change.
 - Try for real: `node bin/burrow-server.js --dir <scratch folder> init`, then `check` (dry run) before `run`.
@@ -25,6 +25,7 @@ Running as a server (`Dockerfile`, `compose.yaml`, `deploy/`): CI runs each for 
 
 Dashboard (`src/dashboard/`):
 - New actions are POST routes in `server.js` behind the existing Host, Origin, token and JSON checks; never add a GET that changes anything.
+- The look comes from burrow-ui (pinned in package.json, served as `/burrow-ui.css` and `/burrow-ui.js`): use its `bu-` parts and `--bu-` values, never a colour of your own in `public/style.css`, which is layout only. Things that only inform use `.badge` or `.chip`; `bu-chip` is for things you can press.
 - The page (`public/app.js`) builds every element with `h()` and `textContent`. No `innerHTML` or string-built HTML (a test greps for it). Only https links.
 - Never put absolute paths in API responses (they can contain a user name); the summary shows the data folder's name only.
 - Schema changes go in `MIGRATIONS` in `src/catalog.js`, never by editing an existing step; add a test that opens the previous version.

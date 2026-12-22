@@ -9,7 +9,7 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY package.json package-lock.json ./
-# burrow-core is a public GitHub dependency pinned to a commit in package-lock.json; fetch it over HTTPS.
+# burrow-core and burrow-ui are public GitHub dependencies pinned to a commit in package-lock.json; fetch them over HTTPS.
 RUN git config --global url."https://github.com/".insteadOf "ssh://git@github.com/" \
  && npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
  && npm cache clean --force
