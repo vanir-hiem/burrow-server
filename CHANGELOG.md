@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0 (2026-12-21): the shared Burrow look
+- The dashboard's colours, buttons, cards, tabs and movement now come from [burrow-ui](https://github.com/vanir-hiem/burrow-ui), the same as the other Burrow apps. **Look** at the top right replaces the Glass button: nine skins (Burrow Classic, Dark, Sunrise, Lilac, Dusk, Midnight, Glass, Paper and Notebook). It still opens in Paper, light or dark as the computer asks, and a browser that had Glass on keeps Glass.
+- A wave outline follows what you point at, and buttons lean toward the pointer a little. Both have a switch under Look, and hold still when the computer asks for less motion. The choices are kept in that browser only.
+- The overview no longer rebuilds everything every 15 seconds, so a button you have tabbed to stays selected unless its own card changes.
+- On a phone, the tabs fit on one line under the name.
+- **Updating:** run `npm install` (or rebuild the Docker image) after getting this version. burrow-ui is a new dependency, and the server won't start without it.
+
 ## 0.7.1 (2026-12-21): checked in a real Archivematica
 - New CI workflow (`archivematica.yml`): builds Archivematica 1.18.0 from Artefactual's Docker setup and sends sample bags with real MP4 footage through it as *Unzipped bag* transfers via the API (processing configuration "automated"). `scripts/archivematica-check.js` reads each stored AIP's METS and checks: bag verification passed, no job failed, every object's SHA-256 matches ours, `metadata.csv` became the Dublin Core (title and identifier), `item.json` is in the AIP, and preservation planning ran. All pass for both bags, including the file name with spaces, a comma and a `%`. Runs when the hand-off changes, monthly, and by hand.
 - Found along the way: Archivematica 1.18's format policy keeps MPEG-4 as it is (no preservation copy), and its pinned ClamAV image tag has been pruned from Docker Hub (the workflow uses ClamAV's maintained 1.4 tag).

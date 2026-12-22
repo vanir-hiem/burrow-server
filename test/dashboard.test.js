@@ -45,6 +45,15 @@ test('dashboard: serves the page with a fresh token and strict security headers'
   assert.equal((await fetch(`${url}%2e%2e%2fpackage.json`)).status, 404, 'no files outside public/');
 });
 
+test('dashboard: the page and everything it loads are served, the shared look included', async (t) => {
+  const { url } = await setup(t);
+  const html = await (await fetch(url)).text();
+  const files = [...html.matchAll(/<(?:link|script)[^>]* (?:href|src)="([^"]+)"/g)].map(m => m[1]);
+  assert.ok(files.includes('burrow-ui.css') && files.includes('burrow-ui.js'));
+  for (const f of files) assert.equal((await fetch(url + f)).status, 200, f);
+  assert.ok(!/ style="/.test(html), 'the Content-Security-Policy would drop inline styles');
+});
+
 test('dashboard: summary never shows the full data path', async (t) => {
   const { origin, ctx } = await setup(t);
   const s = await (await fetch(`${origin}/api/summary`)).json();

@@ -1,73 +1,83 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-bu-skin="paper">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="burrow-token" content="__TOKEN__">
 <title>Burrow Server</title>
+<link rel="stylesheet" href="burrow-ui.css">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="glass.css">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 </head>
 <body>
-<header class="top">
-  <div class="brand"><img src="icon.svg" alt="" width="28" height="28"><div><b>Burrow Server</b><small id="archive-name">archive</small></div></div>
-  <nav class="tabs" role="tablist" aria-label="Sections">
-    <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
-    <button role="tab" data-tab="review">Rights review <span class="count" id="n-review" hidden></span></button>
-    <button role="tab" data-tab="items">Items</button>
-    <button role="tab" data-tab="failed">Failed <span class="count bad" id="n-failed" hidden></span></button>
+<header class="top bu-bar">
+  <div class="brand"><img src="icon.svg" alt="" width="28" height="28"><div><h1 class="bu-title">Burrow Server</h1><small id="archive-name">archive</small></div></div>
+  <nav class="tabs bu-tabs" role="tablist" aria-label="Sections">
+    <button class="bu-tab" role="tab" data-tab="overview" aria-selected="true">Overview</button>
+    <button class="bu-tab" role="tab" data-tab="review">Rights review <span class="count" id="n-review" hidden></span></button>
+    <button class="bu-tab" role="tab" data-tab="items">Items</button>
+    <button class="bu-tab" role="tab" data-tab="failed">Failed <span class="count bad" id="n-failed" hidden></span></button>
   </nav>
   <div class="running" id="running" hidden></div>
-  <button class="ghost looktog" id="look" type="button" aria-pressed="false" title="Glass look (kept in this browser)">Glass</button>
+  <button class="bu-btn2 s" id="look" type="button">Look</button>
 </header>
 
 <main>
-  <div id="problems" class="problems" hidden></div>
+  <div id="problems" class="problems bu-msg bu-bad" hidden></div>
 
-  <section id="tab-overview" class="tab on" role="tabpanel">
+  <section id="tab-overview" class="bu-page" role="tabpanel">
     <div class="stats" id="stats"></div>
-    <h2>Watchlists</h2>
+    <h2 class="bu-title">Watchlists</h2>
     <div class="watchlists" id="watchlists"></div>
-    <h2>Recent runs</h2>
-    <div class="tablewrap"><table class="runs"><thead><tr><th>Watchlist</th><th>Finished</th><th class="num">Seen</th><th class="num">New</th><th class="num">Matched</th><th class="num">Stored</th><th class="num">Failed</th><th>Note</th></tr></thead><tbody id="runs"></tbody></table></div>
+    <h2 class="bu-title">Recent runs</h2>
+    <div class="bu-card tablewrap" data-bu-still><table class="runs"><thead><tr><th>Watchlist</th><th>Finished</th><th class="num">Seen</th><th class="num">New</th><th class="num">Matched</th><th class="num">Stored</th><th class="num">Failed</th><th>Note</th></tr></thead><tbody id="runs"></tbody></table></div>
   </section>
 
-  <section id="tab-review" class="tab" role="tabpanel" hidden>
+  <section id="tab-review" class="bu-page" role="tabpanel" hidden>
     <div class="intro">
       <p>These items were kept, or are about to be, but their source gives <b>no rights statement</b> or one a person should read.
       Clear the ones your organisation may keep; withdraw the rest. A withdrawn item is never downloaded, and nothing is deleted:
       files already on disk stay until a person removes them. Every decision is recorded with your name.</p>
-      <label class="who">Reviewing as <input id="reviewer" autocomplete="name" maxlength="60" placeholder="your name or initials"></label>
+      <label class="who">Reviewing as <input class="bu-field" id="reviewer" autocomplete="name" maxlength="60" placeholder="your name or initials"></label>
     </div>
     <div id="review-list" class="cards"></div>
   </section>
 
-  <section id="tab-items" class="tab" role="tabpanel" hidden>
+  <section id="tab-items" class="bu-page" role="tabpanel" hidden>
     <form class="filters" id="filters" role="search">
-      <input type="search" name="q" placeholder="Search titles and descriptions" aria-label="Search">
-      <select name="watchlist" aria-label="Watchlist"><option value="">All watchlists</option></select>
-      <select name="status" aria-label="Status">
+      <input class="bu-field" type="search" name="q" placeholder="Search titles and descriptions" aria-label="Search">
+      <select class="bu-field" name="watchlist" aria-label="Watchlist"><option value="">All watchlists</option></select>
+      <select class="bu-field" name="status" aria-label="Status">
         <option value="">Any status</option><option value="stored">Stored</option><option value="queued">Queued</option>
         <option value="catalogued">Catalogued (record only)</option><option value="restricted">Restricted</option>
         <option value="skipped">Skipped</option><option value="failed">Failed</option>
       </select>
-      <select name="review" aria-label="Review">
+      <select class="bu-field" name="review" aria-label="Review">
         <option value="">Any review</option><option value="pending">Needs review</option><option value="cleared">Cleared</option><option value="withdrawn">Withdrawn</option>
       </select>
     </form>
-    <div class="tablewrap"><table class="items"><thead><tr><th>Title</th><th>Watchlist</th><th>Status</th><th>Rights</th><th>Why</th><th>Updated</th></tr></thead><tbody id="items"></tbody></table></div>
+    <div class="bu-card tablewrap" data-bu-still><table class="items"><thead><tr><th>Title</th><th>Watchlist</th><th>Status</th><th>Rights</th><th>Why</th><th>Updated</th></tr></thead><tbody id="items"></tbody></table></div>
     <div class="pager" id="pager"></div>
   </section>
 
-  <section id="tab-failed" class="tab" role="tabpanel" hidden>
+  <section id="tab-failed" class="bu-page" role="tabpanel" hidden>
     <p class="intro">Downloads that failed three times. Nothing partial was kept. Retry puts one back in the queue for its watchlist's next run.</p>
     <div id="failed-list" class="cards"></div>
   </section>
 </main>
 
 <aside id="detail" class="detail" hidden aria-label="Item details"></aside>
-<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<div id="toast" class="toast bu-msg" role="status" aria-live="polite" hidden></div>
+<dialog class="bu-pop" id="lookpop" aria-labelledby="lookh">
+  <h2 class="bu-title" id="lookh">Look</h2>
+  <small>Kept in this browser only.</small>
+  <label>Skin <select class="bu-field" id="skin"></select></label>
+  <label>Wave outline <input type="checkbox" role="switch" class="bu-switch" id="wave"></label>
+  <label>Magnetic feel <input type="checkbox" role="switch" class="bu-switch" id="magnetic"></label>
+  <div class="line">Wave colour <span id="colours" role="group" aria-label="Wave colour"></span></div>
+  <form method="dialog"><button class="bu-btn">Done</button></form>
+</dialog>
+<script src="burrow-ui.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

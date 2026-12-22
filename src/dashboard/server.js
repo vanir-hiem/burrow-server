@@ -1,6 +1,6 @@
 'use strict';
 // The dashboard: a small web server on this computer for looking after the archive.
-//   GET  /                      the page (public/)
+//   GET  /                      the page (public/, with its look from burrow-ui)
 //   GET  /api/health            {ok, version} for Docker and uptime checks
 //   GET  /api/summary           storage, problems, watchlists, recent runs, how many need review or failed
 //   GET  /api/items?…           filtered list (status, watchlist, review=pending|cleared|withdrawn, q, limit, offset)
@@ -27,6 +27,7 @@ const { writeNfo } = require('../jellyfin');
 const VERSION = require('../../package.json').version;
 
 const PUBLIC = path.join(__dirname, 'public');
+const SHARED = { 'burrow-ui.css': require.resolve('burrow-ui/burrow-ui.css'), 'burrow-ui.js': require.resolve('burrow-ui/burrow-ui.js') }; // the shared look, from its package
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 const CSP = "default-src 'self'; img-src 'self' https://archive.org https://*.archive.org https://i.ytimg.com https://*.ytimg.com https://tile.loc.gov https://upload.wikimedia.org; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 const SECURITY_HEADERS = { 'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', 'Cache-Control': 'no-store' };
@@ -146,10 +147,10 @@ function createDashboard(ctx, { host = '127.0.0.1', port = 8420, allowHosts = []
       }
       return send(res, 404, { ok: false, msg: 'Not found' });
     }
-    // Static files: only names in public/, no paths.
+    // Static files: only names in public/ and the two shared ones, no paths.
     const name = u.pathname === '/' ? 'index.html' : parts.length === 1 ? parts[0] : null;
     if (!name || !/^[\w.-]+$/.test(name) || !TYPES[path.extname(name)]) return send(res, 404, 'Not found', { 'Content-Type': 'text/plain' });
-    const file = path.join(PUBLIC, name);
+    const file = SHARED[name] || path.join(PUBLIC, name);
     if (!fs.existsSync(file)) return send(res, 404, 'Not found', { 'Content-Type': 'text/plain' });
     let body = fs.readFileSync(file);
     if (name === 'index.html') body = Buffer.from(body.toString('utf8').replace('__TOKEN__', token));
