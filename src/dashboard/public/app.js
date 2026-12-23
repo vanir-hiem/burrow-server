@@ -122,8 +122,22 @@ function paintSummary() {
     h('td', {}, r.watchlist), h('td', {}, r.finished ? ago(r.finished) : 'running or stopped'),
     ...['seen', 'new', 'matched', 'stored', 'failed'].map(k => h('td', { class: 'num' }, r[k])), h('td', { class: 'why' }, r.error || ''))) : h('tr', {}, h('td', { colspan: 8, class: 'muted' }, 'No runs yet.')));
 
+  const u = S.update; paintSummary.version = paintSummary.version || u?.version;
+  if (u && u.version !== paintSummary.version) location.reload(); // it updated and started again: this page is the old one
+  if (u) redraw($('#updates'), h('div', { class: 'bu-card upd' }, h('div', {}, h('b', {}, `Version ${u.version}`), h('br'), h('small', { role: 'status' }, u.msg || 'Looks for a new version once a day.')),
+    u.latest ? h('a', { class: 'bu-btn2 s', href: u.page }, 'What’s new') : null,
+    u.latest && u.can ? h('button', { class: 'bu-btn s', disabled: u.state === 'installing', onclick: (e) => update('install', e.currentTarget) }, `Update to ${u.latest}`)
+      : h('button', { class: 'bu-btn2 s', disabled: u.state === 'checking', onclick: (e) => update('check', e.currentTarget) }, 'Check now')));
+
   const sel = document.querySelector('#filters [name=watchlist]');
   if (sel.options.length !== S.watchlists.length + 1) clear(sel, h('option', { value: '' }, 'All watchlists'), S.watchlists.map(w => h('option', { value: w.id }, w.name)));
+}
+async function update(what, btn) {
+  btn.disabled = true;
+  if (what === 'install') toast('Updating. The dashboard comes back by itself in about a minute.');
+  try { const r = await api(`/api/update/${what}`, {}); toast(r.msg || r.update.msg); } catch (e) { toast(e.message); }
+  btn.disabled = false; await refreshSummary();
+  if (what === 'install') for (let i = 0; i < 20; i++) setTimeout(() => api('/api/summary').then(s => { S = s; paintSummary(); }, () => {}), 2000 * i); // until the new version answers
 }
 async function runNow(id, btn) {
   btn.disabled = true;

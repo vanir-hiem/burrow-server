@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0 (2026-12-22): updates from the dashboard
+- **Updates** at the bottom of the overview: it looks for a new version once a day, and **Update** installs it and starts again. It moves the program folder to the release's git tag, installs the pinned dependencies, and puts the old version back if anything fails. The archive, settings and catalogue are never touched. It waits for a running watchlist, and won't overwrite program files you changed yourself.
+- `burrow-server update` does the same from a terminal, for the Linux service (which can't write to its own program folder).
+- A Docker image can't replace itself: the dashboard says when a new version is out, and the README has the two commands.
+- `"checkForUpdates": false` in settings.json turns the daily look off.
+- **Updating to this one** still needs a terminal, one last time: `git pull && npm install`, then restart it.
+
 ## 0.8.0 (2026-12-21): the shared Burrow look
 - The dashboard's colours, buttons, cards, tabs and movement now come from [burrow-ui](https://github.com/vanir-hiem/burrow-ui), the same as the other Burrow apps. **Look** at the top right replaces the Glass button: nine skins (Burrow Classic, Dark, Sunrise, Lilac, Dusk, Midnight, Glass, Paper and Notebook). It still opens in Paper, light or dark as the computer asks, and a browser that had Glass on keeps Glass.
 - A wave outline follows what you point at, and buttons lean toward the pointer a little. Both have a switch under Look, and hold still when the computer asks for less motion. The choices are kept in that browser only.

@@ -13,6 +13,7 @@ Rules:
 - Rights first: restricted items keep their record only, the file is never requested. YouTube, and feeds without an open licence, are catalogue-only unless the watchlist has `download` and `rightsConfirmed`.
 - Never delete archive files, and never record a file in the catalogue before it passes its checksum.
 - Every decision (kept, skipped, claimed, failed) is written to the catalogue with its reason in words.
+- Updates (`src/update.js`): only when a person asks, only to this repo's release tags, fast-forward only, and back to the old version if a step fails.
 - Only read from sources: no uploads, edits or deletes anywhere. Be polite: one request at a time, `politeDelayMs` between calls, the `contact` in the User-Agent.
 - No torrent or peer-to-peer downloading.
 - Secrets (the ntfy topic) only through `config.setSecrets()` / `config.secret()`.
