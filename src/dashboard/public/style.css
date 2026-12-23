@@ -30,6 +30,7 @@ main{max-width:1180px;margin:0 auto;padding:20px 24px 60px}
 .stat.bad{border-color:var(--bu-bad)}.stat.bad .n{color:var(--bu-bad)}
 .stat button{margin-top:8px}
 
+.upd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.upd>div{flex:1;min-width:220px}.upd a{text-decoration:none}
 .watchlists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:12px}
 .wl{display:flex;flex-direction:column;gap:8px}
 .wl.off{opacity:.6}

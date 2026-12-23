@@ -8,6 +8,7 @@
 //   POST /api/items/<id>/review {decision: cleared|withdrawn, by, note}
 //   POST /api/items/<id>/retry  {by}
 //   POST /api/watchlists/<id>/run
+//   POST /api/update/check, /api/update/install   a new version of burrow-server (src/update.js)
 //
 // Safety, because a page on any website can try to talk to a server on your computer:
 //  - It listens on 127.0.0.1 unless told otherwise.
@@ -78,7 +79,7 @@ function recordReview(ctx, id, { decision, by, note }) {
 
 // allowHosts: extra "name:port" values the browser may use to reach it, e.g. "192.168.1.20:8420" or, in Docker,
 // "localhost:8420" for a published port. Needed to listen on 0.0.0.0: the Host check is what stops DNS rebinding.
-function createDashboard(ctx, { host = '127.0.0.1', port = 8420, allowHosts = [], log = () => {} } = {}) {
+function createDashboard(ctx, { host = '127.0.0.1', port = 8420, allowHosts = [], log = () => {}, updates } = {}) {
   const wildcard = ['0.0.0.0', '::'].includes(host);
   if (wildcard && !allowHosts.length) throw new Error('Listening on every address needs the names it may be reached by (--allow-host).');
   const token = crypto.randomBytes(24).toString('base64url');
@@ -127,6 +128,11 @@ function createDashboard(ctx, { host = '127.0.0.1', port = 8420, allowHosts = []
             .catch((e) => { ctx.errlog.record(`watchlist ${w.id}`, e); log(`run ${w.id} failed: ${e.message}`); });
           return send(res, 202, { ok: true, msg: waiting ? `Queued: it starts when ${ctx.lock.busy} finishes.` : 'Started.' });
         }
+        if (updates && parts[0] === 'api' && parts[1] === 'update' && parts[2] === 'check') return send(res, 200, { ok: true, update: await updates.check() });
+        if (updates && parts[0] === 'api' && parts[1] === 'update' && parts[2] === 'install') {
+          const r = await updates.install(); log(`update: ${r.msg}`);
+          return send(res, r.ok ? 200 : 409, r);
+        }
       } catch (e) { return send(res, 400, { ok: false, msg: e.message }); }
       return send(res, 404, { ok: false, msg: 'Not found' });
     }
@@ -135,7 +141,7 @@ function createDashboard(ctx, { host = '127.0.0.1', port = 8420, allowHosts = []
     if (parts[0] === 'api') {
       // For Docker's HEALTHCHECK and uptime monitors: the catalogue answers. Nothing about the archive's contents.
       if (parts[1] === 'health') { ctx.catalog.reviewCount(); return send(res, 200, { ok: true, version: VERSION, running: !!ctx.lock?.busy }); }
-      if (parts[1] === 'summary') return send(res, 200, summary(ctx));
+      if (parts[1] === 'summary') return send(res, 200, { ...summary(ctx), update: updates?.view() || null });
       if (parts[1] === 'items' && parts[2]) {
         const item = ctx.catalog.get(parts[2]); if (!item) return send(res, 404, { ok: false, msg: 'No such item.' });
         const { plan, ...rest } = item;

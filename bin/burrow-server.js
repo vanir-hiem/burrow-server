@@ -15,6 +15,8 @@ const { backup } = require('../src/backup');
 const { bagMany, validateBag } = require('../src/bagit');
 const { runFixity } = require('../src/fixity');
 const { writePilotReport } = require('../src/pilot');
+const { createUpdates, runAgain } = require('../src/update');
+const VERSION = require('../package.json').version;
 
 const HELP = `burrow-server: archive publicly available footage, automatically.
 
@@ -42,6 +44,7 @@ const HELP = `burrow-server: archive publicly available footage, automatically.
   burrow-server item <source:id>                       one item: its record, files and history
   burrow-server backup <folder> [--with-key]           copy the catalogue, settings and encrypted secrets (not the footage)
   burrow-server jellyfin                               (re)write movie.nfo beside every stored item, for Jellyfin
+  burrow-server update                                 install the newest version of burrow-server (or press Update in the dashboard)
   burrow-server set-secret ntfy <topic>                phone alerts through ntfy (stored encrypted)
 
   --dir <folder>   the data folder (settings, catalog.db, archive/)`;
@@ -158,20 +161,32 @@ async function main() {
       case 'start':
       case 'dashboard': {
         const stamp = (l) => console.log(`${new Date().toISOString()}  ${l}`);
-        let dash = null;
+        let dash = null, again = false, stop;
+        const ended = new Promise(res => { stop = res; });
+        const updates = createUpdates({ version: VERSION, busy: () => ctx.lock.busy, restart: () => { again = true; stop(); }, onError: ctx.errlog.record });
+        const look = () => { if (ctx.config.get().checkForUpdates !== false) updates.check().catch(() => {}); };
+        const daily = setInterval(look, 864e5); look();
         if (cmd === 'dashboard' || !opt['no-dashboard']) {
           const host = opt.host && opt.host !== true ? String(opt.host) : '127.0.0.1';
           const allowHosts = list(opt['allow-host']) || list(process.env.BURROW_ALLOW_HOSTS) || [];
           if (['0.0.0.0', '::', '*'].includes(host) && !allowHosts.length) return fail('Give this computer\'s own address (e.g. 192.168.1.20) rather than 0.0.0.0, so the dashboard knows its name.\nIn a container, keep 0.0.0.0 and list the names people will use: --allow-host localhost:8420 (or BURROW_ALLOW_HOSTS).');
-          dash = createDashboard(ctx, { host: host === '*' ? '0.0.0.0' : host, port: opt.port && opt.port !== true ? Number(opt.port) : 8420, allowHosts, log: stamp });
+          dash = createDashboard(ctx, { host: host === '*' ? '0.0.0.0' : host, port: opt.port && opt.port !== true ? Number(opt.port) : 8420, allowHosts, log: stamp, updates });
           try { const { url } = await dash.listen(); console.log(`Dashboard: ${url}${host === '127.0.0.1' && !allowHosts.length ? ' (this computer only)' : ` (answers to: ${allowHosts.join(', ') || host})`}`); }
           catch (e) { return fail(e.code === 'EADDRINUSE' ? 'That port is in use (is burrow-server already running?). Try --port 8421.' : e.message); }
         }
         const s = cmd === 'start' ? scheduler.start(ctx, { log: stamp }) : null;
         console.log(cmd === 'start' ? `burrow-server running on ${ctx.dir}. Ctrl+C to stop (downloads resume next time).` : 'Ctrl+C to stop.');
-        await new Promise(res => { for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => { s?.stop(); res(); }); });
+        for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, stop);
+        await ended; s?.stop(); clearInterval(daily);
         await dash?.close();
+        if (again) { stamp('Starting the new version.'); ctx.close(); process.exit(await runAgain()); }
         console.log('Stopped.');
+        break;
+      }
+      case 'update': {
+        const r = await createUpdates({ version: VERSION, onError: ctx.errlog.record }).install();
+        if (!r.ok) { if (/newest version/.test(r.msg)) console.log(r.msg); else fail(r.msg); break; }
+        console.log(`${r.msg.split('. ')[0]}. If burrow-server is running, restart it.`);
         break;
       }
       case 'status': {

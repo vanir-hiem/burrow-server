@@ -11,6 +11,7 @@ module.exports = {
   fixityEveryDays: 30,             // re-check every stored file this often (0 = never); reports go in reports/
   organisation: '',                // your organisation's name, written into BagIt bags (Source-Organization)
   jellyfinNfo: true,               // write movie.nfo beside each stored item, for Jellyfin, Kodi and Emby
+  checkForUpdates: true,           // look for a new version of burrow-server once a day (installing is always your choice)
   muted: false,
   quietHours: { enabled: false, start: 23, end: 7, allowOutages: true },
   ntfy: { server: 'https://ntfy.sh', afterMinutes: 30 },
