@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-bu-skin="paper">
+<html lang="en" data-bu-skin="glass">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -19,7 +19,7 @@
     <button class="bu-tab" role="tab" data-tab="failed">Failed <span class="count bad" id="n-failed" hidden></span></button>
   </nav>
   <div class="running" id="running" hidden></div>
-  <button class="bu-btn2 s" id="look" type="button">Look</button>
+  <button class="bu-btn2 s" id="look" type="button">Settings</button>
 </header>
 
 <main>
@@ -71,12 +71,13 @@
 <aside id="detail" class="detail" hidden aria-label="Item details"></aside>
 <div id="toast" class="toast bu-msg" role="status" aria-live="polite" hidden></div>
 <dialog class="bu-pop" id="lookpop" aria-labelledby="lookh">
-  <h2 class="bu-title" id="lookh">Look</h2>
+  <h2 class="bu-title" id="lookh">Settings</h2>
   <small>Kept in this browser only.</small>
   <label>Skin <select class="bu-field" id="skin"></select></label>
-  <label>Wave outline <input type="checkbox" role="switch" class="bu-switch" id="wave"></label>
-  <label>Magnetic feel <input type="checkbox" role="switch" class="bu-switch" id="magnetic"></label>
-  <div class="line">Wave colour <span id="colours" role="group" aria-label="Wave colour"></span></div>
+  <label>Outline on what you point at <input type="checkbox" role="switch" class="bu-switch" id="wave"></label>
+  <label>Wave animation <input type="checkbox" role="switch" class="bu-switch" id="ripple"></label>
+  <label>Magnetic pull <input type="checkbox" role="switch" class="bu-switch" id="magnetic"></label>
+  <div class="line">Outline colour <span id="colours" role="group" aria-label="Outline colour"></span></div>
   <form method="dialog"><button class="bu-btn">Done</button></form>
 </dialog>
 <dialog class="bu-pop" id="addpop" aria-labelledby="addh">

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.0 (2026-12-23): settings for the look
+- **Settings** (top right, it was called Look): the skin, the outline, its wave animation and colour, and the magnetic pull.
+- The outline and its wave are separate now: turn off Wave animation to keep a still outline.
+- The dashboard opens in Glass instead of Paper. A browser where you chose something under Look keeps it; one where you never did changes to Glass.
+
 ## 0.10.0 (2026-12-22): a Windows installer, and no terminal needed
 - **Download, double-click, done.** `Burrow-Server-Setup-0.10.0.exe` brings everything it needs, including Node. It asks where the archive should live, starts in the background when you sign in, starts again after a crash, and puts a **Burrow Server** icon on the desktop that opens the dashboard. No admin rights.
 - **Update** in the dashboard downloads the next installer, checks its SHA-256, runs it and comes back by itself. The old installer is deleted. The update waits for a running watchlist.
