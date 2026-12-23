@@ -302,12 +302,12 @@ async function refresh() {
   await refreshSummary();
   try { if (tab === 'review') await loadReview(); else if (tab === 'items') await loadItems(); else if (tab === 'failed') await loadFailed(); } catch (e) { toast(e.message); }
 }
-// ---------- look ----------
+// ---------- settings: the look ----------
 // A choice for this browser only, nothing on the server changes. Before 0.8.0 there was only Glass or not, under burrow.look.
 const COLOURS = { '#3ef0ff': 'Cyan', '#ff4fd8': 'Pink', '#ffb347': 'Amber', '#7dff6a': 'Lime', '#000000': 'Black' };
-const look = { skin: localStorage.getItem('burrow.look') === 'glass' ? 'glass' : 'paper', wave: true, magnetic: true, colour: '#3ef0ff' };
+const look = { skin: (localStorage.getItem('burrow.look') || 'glass') === 'glass' ? 'glass' : 'paper', wave: true, ripple: true, magnetic: true, colour: '#3ef0ff' };
 try { Object.assign(look, JSON.parse(localStorage.getItem('burrow.ui'))); } catch { /* not readable: the usual look */ }
-if (!Object.hasOwn(BurrowUI.SKINS, look.skin)) look.skin = 'paper';
+if (!Object.hasOwn(BurrowUI.SKINS, look.skin)) look.skin = 'glass';
 if (!Object.hasOwn(COLOURS, look.colour)) look.colour = '#3ef0ff';
 clear($('#skin'), Object.entries(BurrowUI.SKINS).map(([id, name]) => h('option', { value: id }, name)));
 clear($('#colours'), Object.entries(COLOURS).map(([c, name]) => {
@@ -315,16 +315,16 @@ clear($('#colours'), Object.entries(COLOURS).map(([c, name]) => {
   b.style.background = c; return b;
 }));
 function paintLook() {
-  $('#skin').value = BurrowUI.setSkin(look.skin); $('#wave').checked = look.wave; $('#magnetic').checked = look.magnetic;
+  $('#skin').value = BurrowUI.setSkin(look.skin); $('#wave').checked = look.wave; $('#ripple').checked = look.ripple; $('#ripple').disabled = !look.wave; $('#magnetic').checked = look.magnetic;
   document.documentElement.classList.toggle('ink', look.colour === '#000000');
   for (const b of $('#colours').children) b.setAttribute('aria-pressed', String(b.dataset.c === look.colour));
-  BurrowUI.start({ wave: look.wave, magnetic: look.magnetic, colour: look.colour });
+  BurrowUI.start({ wave: look.wave, ripple: look.ripple, magnetic: look.magnetic, colour: look.colour });
 }
 function setLook(change) { Object.assign(look, change); localStorage.setItem('burrow.ui', JSON.stringify(look)); paintLook(); }
 paintLook();
 $('#look').addEventListener('click', () => $('#lookpop').showModal());
 $('#skin').addEventListener('change', (e) => setLook({ skin: e.target.value }));
-for (const k of ['wave', 'magnetic']) $(`#${k}`).addEventListener('change', (e) => setLook({ [k]: e.target.checked }));
+for (const k of ['wave', 'ripple', 'magnetic']) $(`#${k}`).addEventListener('change', (e) => setLook({ [k]: e.target.checked }));
 
 const savedName = localStorage.getItem('burrow.reviewer'); if (savedName) $('#reviewer').value = savedName;
 $('#reviewer').addEventListener('change', () => localStorage.setItem('burrow.reviewer', reviewer()));
