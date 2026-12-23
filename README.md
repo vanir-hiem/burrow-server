@@ -10,7 +10,7 @@ historical societies, university special collections, research labs, and persona
 
 | | |
 | --- | --- |
-| **Status** | 0.9.0: five sources, a dashboard for rights review, a real server setup, preservation hand-off (BagIt bags checked in a real Archivematica, scheduled fixity checks), and a [pilot plan](docs/pilot-plan.md) with measures counted from the archive ([roadmap](docs/roadmap.md)) |
+| **Status** | 0.10.0: a Windows installer, five sources, a dashboard for rights review, a real server setup, preservation hand-off (BagIt bags checked in a real Archivematica, scheduled fixity checks), and a [pilot plan](docs/pilot-plan.md) with measures counted from the archive ([roadmap](docs/roadmap.md)) |
 | **Stack** | Node.js 22+, built-in SQLite, [burrow-core](https://github.com/vanir-hiem/burrow-core) for settings, encrypted secrets and alerts, [burrow-ui](https://github.com/vanir-hiem/burrow-ui) for the dashboard's look. No other dependencies |
 | **Sources** | Internet Archive, YouTube, Library of Congress, Wikimedia Commons, any RSS/Atom feed ([details](#sources)) |
 | **My role** | Product owner: problem, requirements, design decisions, acceptance. Built by directing Claude Code (see [How this was built](#how-this-was-built)) |
@@ -70,7 +70,13 @@ burrow-server add-feed museum https://museum.example/films.rss --include texas
 
 On a Commons keyword search, "dallas" also finds an adult film. A category is the better watch. Commons categories are searched like keywords, so `--exclude` can rule out whole categories as well as words.
 
-## Try it
+## Install on Windows
+
+Download **Burrow-Server-Setup** from the [latest release](https://github.com/vanir-hiem/burrow-server/releases/latest) and open it. It asks where the archive should live, and nothing else needs installing. Windows may warn about an unknown publisher, because the installer isn't signed: choose *More info*, then *Run anyway*.
+
+The **Burrow Server** icon opens the dashboard. To add a watchlist, open **Burrow Server commands** from the Start menu and type a command from [Sources](#sources). It runs whenever you're signed in. Uninstalling leaves the archive where it is.
+
+## Try it from source
 
 Node.js 22.13 or newer.
 
@@ -113,13 +119,14 @@ The tests check each of these, and a browser check confirmed a title carrying an
 
 ## Running it as a server
 
-Pick one. Each keeps the archive running, restarts it if it stops, and is tested in CI by actually running it.
+Pick one. Each keeps the archive running and restarts it if it stops. CI really runs Docker, the Linux service and the Windows installer.
 
 | | Best for | How |
 | --- | --- | --- |
 | **Docker** (with Jellyfin) | a spare PC or NAS | `docker compose up -d` ([compose.yaml](compose.yaml)) |
 | **Linux service** | a Linux server without Docker | [deploy/burrow-server.service](deploy/burrow-server.service) (systemd, locked down to its own data folder) |
-| **Windows** | the archivist's own PC | `deploy\install-windows.ps1 -DataDir D:\Archive` (a scheduled task at sign-in; `-Remove` takes it away) |
+| **Windows installer** | the archivist's own PC | [download and open it](#install-on-windows) |
+| **Windows, from source** | developers | `deploy\install-windows.ps1 -DataDir D:\Archive` (a scheduled task at sign-in; `-Remove` takes it away) |
 
 ```
 mkdir data
@@ -139,7 +146,7 @@ Nothing installs unless someone asks for it, and the archive itself is never tou
 
 | Setup | How |
 | --- | --- |
-| **Windows, or `start` in a terminal** | press **Update** at the bottom of the dashboard's overview |
+| **Windows, or `start` from a git clone** | press **Update** at the bottom of the dashboard's overview |
 | **Linux service** | `sudo -u burrow -H sh -c 'cd /srv/burrow/app && node bin/burrow-server.js --dir /srv/burrow/data update'`, then `sudo systemctl restart burrow-server` |
 | **Docker** | `git pull && docker compose up -d --build` |
 

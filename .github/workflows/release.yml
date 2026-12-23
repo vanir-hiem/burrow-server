@@ -1,5 +1,5 @@
 # Run it from GitHub: Actions → Release → Run workflow (leave the box empty for the version in package.json). A pushed v* tag also works.
-# Runs the tests, then publishes a GitHub release with a source archive and its checksum. The notes are the matching
+# Runs the tests, then publishes a GitHub release with the Windows installer, a source archive, and a checksum for each. The notes are the matching
 # "## <version> (" section of CHANGELOG.md. To run the server, see the README (Docker, systemd or `node bin/burrow-server.js`).
 name: Release
 on:
@@ -35,10 +35,15 @@ jobs:
           git archive --format=tar.gz --prefix="burrow-server-$V/" -o "burrow-server-$V.tar.gz" HEAD
           sha256sum "burrow-server-$V.tar.gz" > "burrow-server-$V.tar.gz.sha256"
           echo "SUM=$(cut -d' ' -f1 burrow-server-$V.tar.gz.sha256)" >> "$GITHUB_ENV"
+      - name: Windows installer and checksum
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq nsis >/dev/null
+          tools/release/build-installer.sh .
+          sha256sum "Burrow-Server-Setup-$V.exe" > "Burrow-Server-Setup-$V.exe.sha256"
       - name: Publish
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           NOTES=$(awk -v v="$V" 'index($0, "## " v " (")==1 {f=1; next} /^## / {f=0} f' CHANGELOG.md)
           [ -n "$NOTES" ] || echo "::warning::CHANGELOG.md has no '## $V (' section, so the release notes are empty."
           printf '%s\n\nSHA-256 of the archive: %s\n' "$NOTES" "$SUM" > notes.md
-          gh release create "v$V" --target "$GITHUB_SHA" "burrow-server-$V.tar.gz" "burrow-server-$V.tar.gz.sha256" --title "$V" --notes-file notes.md
+          gh release create "v$V" --target "$GITHUB_SHA" "burrow-server-$V.tar.gz" "burrow-server-$V.tar.gz.sha256" "Burrow-Server-Setup-$V.exe" "Burrow-Server-Setup-$V.exe.sha256" --title "$V" --notes-file notes.md

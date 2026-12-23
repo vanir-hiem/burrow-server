@@ -25,6 +25,7 @@ const { freeBytes } = require('../download');
 const { atomic } = require('burrow-core');
 const { sourceFor } = require('../sources');
 const { writeNfo } = require('../jellyfin');
+const { installed } = require('../installed');
 const VERSION = require('../../package.json').version;
 
 const PUBLIC = path.join(__dirname, 'public');
@@ -44,6 +45,7 @@ function summary(ctx) {
   const failed = Object.values(counts).reduce((a, c) => a + (c.failed || 0), 0);
   return {
     name: path.basename(ctx.dir), // never the full path: it can contain a user name
+    installed: !!installed(),
     contact: ctx.config.get().contact ? 'set' : 'missing',
     size: ctx.catalog.size(), freeBytes: free, minFreeGB: ctx.config.get().minFreeGB,
     problems: ctx.notify.getProblems().map(p => ({ title: p.title, message: p.message, since: p.since })),

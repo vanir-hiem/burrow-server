@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.0 (2026-12-22): a Windows installer
+- **Download, double-click, done.** `Burrow-Server-Setup-0.10.0.exe` brings everything it needs, including Node. It asks where the archive should live, starts in the background when you sign in, starts again after a crash, and puts a **Burrow Server** icon on the desktop that opens the dashboard. No admin rights.
+- **Update** in the dashboard downloads the next installer, checks its SHA-256, runs it and comes back by itself. The old installer is deleted. The update waits for a running watchlist.
+- **Burrow Server commands** in the Start menu opens a window where `burrow-server ...` works on your archive.
+- Uninstalling removes the program only. The archive folder always stays.
+- Fixed: when the port was already taken, `start` said so but kept hanging instead of closing.
+- Already running from a git clone? Nothing changes. To switch, stop that copy (`deploy\install-windows.ps1 -Remove`), then point the installer at the same archive folder.
+
 ## 0.9.0 (2026-12-22): updates from the dashboard
 - **Updates** at the bottom of the overview: it looks for a new version once a day, and **Update** installs it and starts again. It moves the program folder to the release's git tag, installs the pinned dependencies, and puts the old version back if anything fails. The archive, settings and catalogue are never touched. It waits for a running watchlist, and won't overwrite program files you changed yourself.
 - `burrow-server update` does the same from a terminal, for the Linux service (which can't write to its own program folder).

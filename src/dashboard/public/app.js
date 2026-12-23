@@ -116,7 +116,7 @@ function paintSummary() {
       h('div', { class: 'foot' },
         h('span', {}, last ? `Last run ${ago(last.finished)}: ${last.new} new, ${last.stored} stored${last.error ? ' (failed)' : ''}` : 'Not run yet', h('br'), `Every ${w.everyHours} h · keeps: ${w.keeps}`, w.enabled ? ` · next ${until(w.nextDue)}` : ''),
         h('button', { class: 'bu-btn2 s', disabled: S.running === w.id, onclick: (e) => runNow(w.id, e.currentTarget) }, S.running === w.id ? 'Running…' : 'Run now')));
-  }) : h('div', { class: 'bu-row empty' }, 'No watchlists yet. Add one with burrow-server add-ia, add-youtube, add-loc, add-commons or add-feed.'));
+  }) : h('div', { class: 'bu-row empty' }, `No watchlists yet. ${S.installed ? 'Open “Burrow Server commands” from the Start menu and add' : 'Add'} one with burrow-server add-ia, add-youtube, add-loc, add-commons or add-feed.`));
 
   redraw($('#runs'), S.runs.length ? S.runs.map(r => h('tr', {},
     h('td', {}, r.watchlist), h('td', {}, r.finished ? ago(r.finished) : 'running or stopped'),

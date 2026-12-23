@@ -1,14 +1,15 @@
 'use strict';
 // Opens an archive: its data folder, settings and encrypted secrets (burrow-core), the catalogue, the notifier.
-// Data folder: --dir, else BURROW_SERVER_HOME, else ./archive-data.
+// Data folder: --dir, else BURROW_SERVER_HOME, else the one picked in the Windows installer, else ./archive-data.
 const fs = require('fs');
 const path = require('path');
 const core = require('burrow-core');
 const DEFAULTS = require('./defaults');
 const { openCatalog } = require('./catalog');
 const { userAgent } = require('./runner');
+const { installed } = require('./installed');
 
-function dataDir(dir) { return path.resolve(dir || process.env.BURROW_SERVER_HOME || 'archive-data'); }
+function dataDir(dir) { return path.resolve(dir || process.env.BURROW_SERVER_HOME || installed()?.archive || 'archive-data'); }
 
 function openArchive(dir, { transports = [], endpoints, fetchImpl, runImpl, retryMs = 2000 } = {}) {
   const d = dataDir(dir);

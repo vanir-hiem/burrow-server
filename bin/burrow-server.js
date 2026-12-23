@@ -16,6 +16,7 @@ const { bagMany, validateBag } = require('../src/bagit');
 const { runFixity } = require('../src/fixity');
 const { writePilotReport } = require('../src/pilot');
 const { createUpdates, runAgain } = require('../src/update');
+const { installed } = require('../src/installed');
 const VERSION = require('../package.json').version;
 
 const HELP = `burrow-server: archive publicly available footage, automatically.
@@ -163,9 +164,10 @@ async function main() {
         const stamp = (l) => console.log(`${new Date().toISOString()}  ${l}`);
         let dash = null, again = false, stop;
         const ended = new Promise(res => { stop = res; });
-        const updates = createUpdates({ version: VERSION, busy: () => ctx.lock.busy, restart: () => { again = true; stop(); }, onError: ctx.errlog.record });
+        const updates = createUpdates({ version: VERSION, busy: () => ctx.lock.busy, restart: () => { again = true; stop(); }, quit: () => stop(), onError: ctx.errlog.record });
         const look = () => { if (ctx.config.get().checkForUpdates !== false) updates.check().catch(() => {}); };
-        const daily = setInterval(look, 864e5); look();
+        const daily = setInterval(look, 864e5).unref(); look();
+        setTimeout(updates.tidy, 30e3).unref();
         if (cmd === 'dashboard' || !opt['no-dashboard']) {
           const host = opt.host && opt.host !== true ? String(opt.host) : '127.0.0.1';
           const allowHosts = list(opt['allow-host']) || list(process.env.BURROW_ALLOW_HOSTS) || [];
@@ -186,7 +188,7 @@ async function main() {
       case 'update': {
         const r = await createUpdates({ version: VERSION, onError: ctx.errlog.record }).install();
         if (!r.ok) { if (/newest version/.test(r.msg)) console.log(r.msg); else fail(r.msg); break; }
-        console.log(`${r.msg.split('. ')[0]}. If burrow-server is running, restart it.`);
+        console.log(installed() ? r.msg : `${r.msg.split('. ')[0]}. If burrow-server is running, restart it.`);
         break;
       }
       case 'status': {
