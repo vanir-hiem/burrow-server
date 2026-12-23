@@ -27,7 +27,7 @@
 
   <section id="tab-overview" class="bu-page" role="tabpanel">
     <div class="stats" id="stats"></div>
-    <h2 class="bu-title">Watchlists</h2>
+    <div class="headline"><h2 class="bu-title">Watchlists</h2><button class="bu-btn s" id="add" type="button">Add a watchlist</button></div>
     <div class="watchlists" id="watchlists"></div>
     <h2 class="bu-title">Recent runs</h2>
     <div class="bu-card tablewrap" data-bu-still><table class="runs"><thead><tr><th>Watchlist</th><th>Finished</th><th class="num">Seen</th><th class="num">New</th><th class="num">Matched</th><th class="num">Stored</th><th class="num">Failed</th><th>Note</th></tr></thead><tbody id="runs"></tbody></table></div>
@@ -78,6 +78,29 @@
   <label>Magnetic feel <input type="checkbox" role="switch" class="bu-switch" id="magnetic"></label>
   <div class="line">Wave colour <span id="colours" role="group" aria-label="Wave colour"></span></div>
   <form method="dialog"><button class="bu-btn">Done</button></form>
+</dialog>
+<dialog class="bu-pop" id="addpop" aria-labelledby="addh">
+  <h2 class="bu-title" id="addh">Add a watchlist</h2>
+  <form id="addform" autocomplete="off">
+    <label>Where to look <select class="bu-field" name="where"></select><small id="where-help"></small></label>
+    <label><span id="look-label"></span> <input class="bu-field" name="look" maxlength="300" required></label>
+    <label>Keep only what mentions <input class="bu-field" name="include" maxlength="1000" placeholder="dallas, fair park, texa*"><small>Any one of these is enough. Put commas between them; * stands for any ending. Empty keeps everything found.</small></label>
+    <label id="copy-label">What to keep <select class="bu-field" name="copy"></select></label>
+    <details><summary>More options</summary><div class="opts">
+      <label>Leave out what mentions <input class="bu-field" name="exclude" maxlength="1000"></label>
+      <div class="pair"><label>From <input class="bu-field" name="after" maxlength="10" placeholder="any year"></label><label>To <input class="bu-field" name="before" maxlength="10" placeholder="any year"></label></div>
+      <label>Name <input class="bu-field" name="name" maxlength="80" placeholder="made from the words above"></label>
+      <label id="contact-label">Your email <input class="bu-field" type="email" name="contact" maxlength="120"><small>Optional. Sent to the sites it looks at, so they can reach you if something is wrong.</small></label>
+    </div></details>
+    <div class="err" id="add-err" role="alert"></div>
+    <div id="add-found" role="status"></div>
+    <div class="actions"><button class="bu-btn2" type="button" id="add-cancel">Cancel</button><button class="bu-btn" id="add-go">Show me what it finds</button></div>
+  </form>
+</dialog>
+<dialog class="bu-pop" id="removepop" aria-labelledby="removeh">
+  <h2 class="bu-title" id="removeh"></h2>
+  <p>It stops looking. Everything it already found stays in the archive. To change a watchlist, remove it and add it again.</p>
+  <form method="dialog" class="actions"><button class="bu-btn2" value="no">Cancel</button><button class="bu-btn2 danger" value="yes">Remove</button></form>
 </dialog>
 <script src="burrow-ui.js"></script>
 <script src="app.js"></script>

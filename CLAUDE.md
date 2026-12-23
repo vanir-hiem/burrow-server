@@ -13,7 +13,8 @@ Rules:
 - Rights first: restricted items keep their record only, the file is never requested. YouTube, and feeds without an open licence, are catalogue-only unless the watchlist has `download` and `rightsConfirmed`.
 - Never delete archive files, and never record a file in the catalogue before it passes its checksum.
 - Every decision (kept, skipped, claimed, failed) is written to the catalogue with its reason in words.
-- Updates (`src/update.js`): only when a person asks, only to this repo's release tags, fast-forward only, and back to the old version if a step fails.
+- Updates (`src/update.js`): only when a person asks, only to this repo's releases. A git clone moves fast-forward only, and back to the old version if a step fails. An installed copy (`src/installed.js`) runs the next installer after its checksum matches.
+- Windows installer (`installer/`, `src/desktop.js`, `tools/release/`): the uninstaller deletes named files only, never the archive. CI's `windows-installed` job runs it for real; keep it passing.
 - Only read from sources: no uploads, edits or deletes anywhere. Be polite: one request at a time, `politeDelayMs` between calls, the `contact` in the User-Agent.
 - No torrent or peer-to-peer downloading.
 - Secrets (the ntfy topic) only through `config.setSecrets()` / `config.secret()`.
@@ -26,6 +27,7 @@ Running as a server (`Dockerfile`, `compose.yaml`, `deploy/`): CI runs each for 
 
 Dashboard (`src/dashboard/`):
 - New actions are POST routes in `server.js` behind the existing Host, Origin, token and JSON checks; never add a GET that changes anything.
+- People who use it don't know a terminal: anything they need day to day must work in the dashboard. Watchlists made there go through `src/watchlists.js`, with problems said in their words.
 - The look comes from burrow-ui (pinned in package.json, served as `/burrow-ui.css` and `/burrow-ui.js`): use its `bu-` parts and `--bu-` values, never a colour of your own in `public/style.css`, which is layout only. Things that only inform use `.badge` or `.chip`; `bu-chip` is for things you can press.
 - The page (`public/app.js`) builds every element with `h()` and `textContent`. No `innerHTML` or string-built HTML (a test greps for it). Only https links.
 - Never put absolute paths in API responses (they can contain a user name); the summary shows the data folder's name only.

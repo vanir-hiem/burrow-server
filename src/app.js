@@ -1,14 +1,15 @@
 'use strict';
 // Opens an archive: its data folder, settings and encrypted secrets (burrow-core), the catalogue, the notifier.
-// Data folder: --dir, else BURROW_SERVER_HOME, else ./archive-data.
+// Data folder: --dir, else BURROW_SERVER_HOME, else the one picked in the Windows installer, else ./archive-data.
 const fs = require('fs');
 const path = require('path');
 const core = require('burrow-core');
 const DEFAULTS = require('./defaults');
 const { openCatalog } = require('./catalog');
 const { userAgent } = require('./runner');
+const { installed } = require('./installed');
 
-function dataDir(dir) { return path.resolve(dir || process.env.BURROW_SERVER_HOME || 'archive-data'); }
+function dataDir(dir) { return path.resolve(dir || process.env.BURROW_SERVER_HOME || installed()?.archive || 'archive-data'); }
 
 function openArchive(dir, { transports = [], endpoints, fetchImpl, runImpl, retryMs = 2000 } = {}) {
   const d = dataDir(dir);
@@ -18,7 +19,8 @@ function openArchive(dir, { transports = [], endpoints, fetchImpl, runImpl, retr
   config.init();
   const store = core.createStore({ dir: d }); store.init();
   const errlog = core.createErrlog({ store, config });
-  const http = retrying(core.createHttp({ onError: errlog.record, userAgent: userAgent(config.get()) }), { baseMs: retryMs });
+  const web = core.createHttp({ onError: errlog.record }); // the User-Agent is made per request: the contact can change while it runs
+  const http = retrying((url, o = {}) => web(url, { ...o, headers: { 'User-Agent': userAgent(config.get()), ...o.headers } }), { baseMs: retryMs });
   const notify = core.createNotifier({
     settings: () => config.get(), store,
     escalateAfterMin: () => config.get().ntfy?.afterMinutes ?? 30,

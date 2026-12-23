@@ -41,6 +41,23 @@ main{max-width:1180px;margin:0 auto;padding:20px 24px 60px}
 .wl .foot{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--bu-muted);border-top:1px solid var(--bu-line);padding-top:8px;margin-top:auto}
 .wl .foot button{flex:none}
 
+.wl .more{display:flex;gap:8px}
+.headline{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:28px 0 10px}.headline h2.bu-title{margin:0}
+
+/* the Add and Remove pop-ups */
+#addpop{width:min(560px,calc(100vw - 32px));max-width:none}#addpop h2,#removepop h2{margin:0 0 12px}
+#addform,#addform .opts{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+#addform .bu-field{width:100%;min-width:0}
+#addform summary{cursor:pointer;color:var(--bu-accent);font-weight:600}#addform .opts{margin-top:12px}
+#addform label{display:grid;gap:4px;font-weight:600}#addform small{font-weight:400}
+#addform .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#addpop .err{color:var(--bu-bad)}#addpop .err:empty{display:none}
+#addpop .actions,#removepop .actions{display:flex;justify-content:flex-end;gap:8px}
+#addpop{padding-bottom:0}#addpop .actions{position:sticky;bottom:0;padding:12px 0 20px;background:var(--bu-float)}
+#add-found{display:grid;gap:8px}#add-found:empty{display:none}
+.found{list-style:none;margin:0;padding:0 4px;max-height:220px;overflow-y:auto;font-size:13px}
+.found li{padding:5px 0;border-bottom:1px solid var(--bu-line);overflow-wrap:anywhere}.found small{display:block}
+
 .tablewrap{overflow-x:auto;padding:0}
 table{border-collapse:collapse;width:100%;font-size:13px}
 th{text-align:left;font-weight:600;color:var(--bu-muted);padding:8px 12px;border-bottom:1px solid var(--bu-line);white-space:nowrap}

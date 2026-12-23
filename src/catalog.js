@@ -153,6 +153,10 @@ function openCatalog(file, { now = () => Date.now() } = {}) {
       if (!STATUSES.includes(status)) throw new Error(`Unknown status ${status}`);
       q.status.run(status, error, now(), id); event(id, status, error || '');
     },
+    // Its watchlist was removed: what it never downloaded becomes a record only, so another watchlist can still want it.
+    release(watchlist) {
+      for (const { id } of q.queued.all(watchlist, -1)) { q.status.run('catalogued', null, now(), id); event(id, 'catalogued', `its watchlist "${watchlist}" was removed`); }
+    },
     // A download failed: back to the queue, or 'failed' after MAX_TRIES runs.
     failed(id, error) { const r = q.fail.get(String(error), now(), MAX_TRIES, id); event(id, 'download-failed', String(error)); return r; },
     queued: (watchlist, limit) => q.queued.all(watchlist, limit).map(r => ({ ...r, plan: r.plan ? JSON.parse(r.plan) : [] })),
