@@ -7,7 +7,9 @@
 //   GET  /api/items/<id>        one item: record, files with checksums, history
 //   POST /api/items/<id>/review {decision: cleared|withdrawn, by, note}
 //   POST /api/items/<id>/retry  {by}
-//   POST /api/watchlists/<id>/run
+//   POST /api/watchlists/preview {where, look, name, include, exclude, after, before, copy}   what it would find; saves nothing
+//   POST /api/watchlists         the same, plus contact: adds it and runs it (src/watchlists.js)
+//   POST /api/watchlists/<id>/run, /pause {paused}, /remove
 //   POST /api/update/check, /api/update/install   a new version of burrow-server (src/update.js)
 //
 // Safety, because a page on any website can try to talk to a server on your computer:
@@ -25,7 +27,7 @@ const { freeBytes } = require('../download');
 const { atomic } = require('burrow-core');
 const { sourceFor } = require('../sources');
 const { writeNfo } = require('../jellyfin');
-const { installed } = require('../installed');
+const watchlists = require('../watchlists');
 const VERSION = require('../../package.json').version;
 
 const PUBLIC = path.join(__dirname, 'public');
@@ -45,7 +47,6 @@ function summary(ctx) {
   const failed = Object.values(counts).reduce((a, c) => a + (c.failed || 0), 0);
   return {
     name: path.basename(ctx.dir), // never the full path: it can contain a user name
-    installed: !!installed(),
     contact: ctx.config.get().contact ? 'set' : 'missing',
     size: ctx.catalog.size(), freeBytes: free, minFreeGB: ctx.config.get().minFreeGB,
     problems: ctx.notify.getProblems().map(p => ({ title: p.title, message: p.message, since: p.since })),
@@ -99,6 +100,14 @@ function createDashboard(ctx, { host = '127.0.0.1', port = 8420, allowHosts = []
     req.on('error', reject);
   });
 
+  function runNow(w) {
+    const busy = ctx.lock?.busy;
+    runWatchlist(ctx, w, { log: (l) => log(`  ${l}`) })
+      .then((r) => log(`run ${w.id} from the dashboard: ${r.counts.new} new, ${r.counts.stored} stored`))
+      .catch((e) => { ctx.errlog.record(`watchlist ${w.id}`, e); log(`run ${w.id} failed: ${e.message}`); });
+    return busy ? `Queued: it starts when ${busy} finishes.` : 'Started.';
+  }
+
   async function handle(req, res) {
     if (!allowedHosts.has(String(req.headers.host || '').toLowerCase())) return send(res, 421, { ok: false, msg: 'Unknown host' });
     const u = new URL(req.url, 'http://local');
@@ -124,11 +133,19 @@ function createDashboard(ctx, { host = '127.0.0.1', port = 8420, allowHosts = []
         if (parts[0] === 'api' && parts[1] === 'watchlists' && parts[2] && parts[3] === 'run') {
           const w = (ctx.config.get().watchlists || []).find(x => x.id === parts[2]);
           if (!w) return send(res, 404, { ok: false, msg: 'No such watchlist.' });
-          const waiting = !!ctx.lock?.busy;
-          runWatchlist(ctx, w, { log: (l) => log(`  ${l}`) })
-            .then((r) => log(`run ${w.id} from the dashboard: ${r.counts.new} new, ${r.counts.stored} stored`))
-            .catch((e) => { ctx.errlog.record(`watchlist ${w.id}`, e); log(`run ${w.id} failed: ${e.message}`); });
-          return send(res, 202, { ok: true, msg: waiting ? `Queued: it starts when ${ctx.lock.busy} finishes.` : 'Started.' });
+          return send(res, 202, { ok: true, msg: runNow(w) });
+        }
+        if (parts[0] === 'api' && parts[1] === 'watchlists' && parts.length <= 3 && (!parts[2] || parts[2] === 'preview')) {
+          const w = await watchlists.fromForm(ctx, body);
+          if (parts[2]) return send(res, 200, { ok: true, ...await watchlists.preview(ctx, w) });
+          if (String(body.contact || '').trim()) ctx.config.save({ contact: String(body.contact).replace(/[^\x20-\x7e]|[();]/g, '').trim().slice(0, 120) });
+          watchlists.add(ctx, w); log(`added ${w.id} from the dashboard`);
+          return send(res, 201, { ok: true, id: w.id, msg: `Watching "${w.name}". ${runNow(w)}` });
+        }
+        if (parts[0] === 'api' && parts[1] === 'watchlists' && parts[2] && ['pause', 'remove'].includes(parts[3])) {
+          const ok = parts[3] === 'pause' ? watchlists.pause(ctx, parts[2], !!body.paused) : watchlists.remove(ctx, parts[2]);
+          if (ok) log(`${parts[3]} ${parts[2]} from the dashboard`);
+          return send(res, ok ? 200 : 404, ok ? { ok: true, msg: parts[3] === 'remove' ? 'Removed. Everything it found is still in the archive.' : body.paused ? 'Paused.' : 'Watching again.' } : { ok: false, msg: 'No such watchlist.' });
         }
         if (updates && parts[0] === 'api' && parts[1] === 'update' && parts[2] === 'check') return send(res, 200, { ok: true, update: await updates.check() });
         if (updates && parts[0] === 'api' && parts[1] === 'update' && parts[2] === 'install') {

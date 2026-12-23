@@ -1,9 +1,11 @@
 # Changelog
 
-## 0.10.0 (2026-12-22): a Windows installer
+## 0.10.0 (2026-12-22): a Windows installer, and no terminal needed
 - **Download, double-click, done.** `Burrow-Server-Setup-0.10.0.exe` brings everything it needs, including Node. It asks where the archive should live, starts in the background when you sign in, starts again after a crash, and puts a **Burrow Server** icon on the desktop that opens the dashboard. No admin rights.
 - **Update** in the dashboard downloads the next installer, checks its SHA-256, runs it and comes back by itself. The old installer is deleted. The update waits for a running watchlist.
-- **Burrow Server commands** in the Start menu opens a window where `burrow-server ...` works on your archive.
+- **Add a watchlist** in the dashboard: pick where to look, type what to look for, and see what it finds before it starts. Nothing is saved until you press *Start watching*. Each watchlist can be paused or removed there too; everything it found stays in the archive.
+- What a removed watchlist had queued but not downloaded becomes a record only, so a new watchlist can still keep it.
+- **Burrow Server commands** in the Start menu, for the rarer jobs (backups, bags, alerts), opens a window where `burrow-server ...` works on your archive.
 - Uninstalling removes the program only. The archive folder always stays.
 - Fixed: when the port was already taken, `start` said so but kept hanging instead of closing.
 - Already running from a git clone? Nothing changes. To switch, stop that copy (`deploy\install-windows.ps1 -Remove`), then point the installer at the same archive folder.

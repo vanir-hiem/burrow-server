@@ -19,7 +19,8 @@ function openArchive(dir, { transports = [], endpoints, fetchImpl, runImpl, retr
   config.init();
   const store = core.createStore({ dir: d }); store.init();
   const errlog = core.createErrlog({ store, config });
-  const http = retrying(core.createHttp({ onError: errlog.record, userAgent: userAgent(config.get()) }), { baseMs: retryMs });
+  const web = core.createHttp({ onError: errlog.record }); // the User-Agent is made per request: the contact can change while it runs
+  const http = retrying((url, o = {}) => web(url, { ...o, headers: { 'User-Agent': userAgent(config.get()), ...o.headers } }), { baseMs: retryMs });
   const notify = core.createNotifier({
     settings: () => config.get(), store,
     escalateAfterMin: () => config.get().ntfy?.afterMinutes ?? 30,

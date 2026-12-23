@@ -87,6 +87,7 @@ for (const b of document.querySelectorAll('[data-tab]')) b.addEventListener('cli
 
 // ---------- overview ----------
 let S = null;
+const KEEPS = { access: 'viewing copy', master: 'original file', both: 'viewing copy and original', none: 'record only' };
 function paintSummary() {
   $('#archive-name').textContent = S.name;
   document.title = `Burrow Server · ${S.name}`;
@@ -114,9 +115,12 @@ function paintSummary() {
       h('div', { class: 'tally' }, ['stored', 'catalogued', 'queued', 'restricted', 'skipped', 'failed'].filter(k => c[k]).map(k => h('span', {}, h('b', {}, c[k]), ` ${LABEL[k].toLowerCase()}`)),
         !Object.keys(c).length ? h('span', { class: 'muted' }, 'nothing yet') : null),
       h('div', { class: 'foot' },
-        h('span', {}, last ? `Last run ${ago(last.finished)}: ${last.new} new, ${last.stored} stored${last.error ? ' (failed)' : ''}` : 'Not run yet', h('br'), `Every ${w.everyHours} h · keeps: ${w.keeps}`, w.enabled ? ` · next ${until(w.nextDue)}` : ''),
-        h('button', { class: 'bu-btn2 s', disabled: S.running === w.id, onclick: (e) => runNow(w.id, e.currentTarget) }, S.running === w.id ? 'Running…' : 'Run now')));
-  }) : h('div', { class: 'bu-row empty' }, `No watchlists yet. ${S.installed ? 'Open “Burrow Server commands” from the Start menu and add' : 'Add'} one with burrow-server add-ia, add-youtube, add-loc, add-commons or add-feed.`));
+        h('span', {}, last ? `Last run ${ago(last.finished)}: ${last.new} new, ${last.stored} stored${last.error ? ' (failed)' : ''}` : 'Not run yet', h('br'), `Every ${w.everyHours} h · keeps: ${KEEPS[w.keeps] || w.keeps}`, w.enabled ? ` · next ${until(w.nextDue)}` : ''),
+        h('button', { class: 'bu-btn2 s', disabled: S.running === w.id, onclick: (e) => runNow(w.id, e.currentTarget) }, S.running === w.id ? 'Running…' : 'Run now')),
+      h('div', { class: 'more' },
+        h('button', { class: 'bu-btn2 s', 'aria-label': `${w.enabled ? 'Pause' : 'Resume'} ${w.name}`, onclick: () => change(w.id, 'pause', { paused: w.enabled }) }, w.enabled ? 'Pause' : 'Resume'),
+        h('button', { class: 'bu-btn2 s', 'aria-label': `Remove ${w.name}`, onclick: () => askRemove(w) }, 'Remove')));
+  }) : h('div', { class: 'bu-row empty' }, 'Nothing is being watched yet. Press “Add a watchlist” to say what to look for.'));
 
   redraw($('#runs'), S.runs.length ? S.runs.map(r => h('tr', {},
     h('td', {}, r.watchlist), h('td', {}, r.finished ? ago(r.finished) : 'running or stopped'),
@@ -144,6 +148,55 @@ async function runNow(id, btn) {
   try { toast((await api(`/api/watchlists/${encodeURIComponent(id)}/run`, {})).msg); } catch (e) { toast(e.message); btn.disabled = false; }
   setTimeout(() => { btn.disabled = false; refresh(); }, 800);
 }
+
+// ---------- add, pause and remove a watchlist ----------
+const VIDEO = { access: 'The video, in viewing quality', master: 'The original file (can be very big)', both: 'Both', none: 'Only the record and a link' };
+const ONE = { access: 'The video', none: 'Only the record and a link' };
+// what to type for each place, and what can be kept from it (none: there is no choice)
+const PLACES = {
+  'internet-archive': { name: 'Internet Archive', ask: 'Search for', eg: 'dallas home movies', help: 'Old films, TV, newsreels and home movies.', copy: VIDEO },
+  youtube: { name: 'YouTube channel', ask: 'Channel link or @name', eg: '@smujonesfilm', help: 'New uploads of one channel. Keeps a record and a link, not the video.' },
+  loc: { name: 'Library of Congress', ask: 'Search for', eg: 'galveston', help: 'Films and videos from loc.gov.', copy: VIDEO },
+  'commons-category': { name: 'Wikimedia Commons: a category', ask: 'Category', eg: 'Videos of Galveston, Texas', help: 'Already sorted by people, so usually the better choice. Use the exact name from Commons.', copy: ONE },
+  'commons-search': { name: 'Wikimedia Commons: a search', ask: 'Search for', eg: 'galveston storm', help: 'Every video on Commons that mentions these words.', copy: ONE },
+  feed: { name: 'RSS or Atom feed', ask: 'Feed address', eg: 'https://museum.example/films.rss', help: 'New videos from a museum or society. A video is kept only if the feed says its licence is open.', copy: ONE },
+};
+const F = $('#addform').elements;
+let found = false, asked = 0; // found: the form as it stands was tried. asked: only the newest answer counts
+const options = (el, list) => clear(el, Object.entries(list).map(([v, name]) => h('option', { value: v }, name)));
+function untried() { found = false; asked++; $('#add-err').textContent = ''; clear($('#add-found')); $('#add-go').disabled = false; $('#add-go').textContent = 'Show me what it finds'; }
+function place() {
+  const p = PLACES[F.where.value];
+  $('#where-help').textContent = p.help; $('#look-label').textContent = p.ask; F.look.placeholder = p.eg;
+  $('#copy-label').hidden = !p.copy; options(F.copy, p.copy || ONE); untried();
+}
+options(F.where, Object.fromEntries(Object.entries(PLACES).map(([id, p]) => [id, p.name])));
+F.where.addEventListener('change', place);
+$('#addform').addEventListener('input', untried);
+$('#add').addEventListener('click', () => { $('#addform').reset(); $('#addform details').open = false; place(); $('#contact-label').hidden = S?.contact === 'set'; $('#addpop').showModal(); F.look.focus(); });
+$('#add-cancel').addEventListener('click', () => $('#addpop').close());
+$('#addpop').addEventListener('close', () => { asked++; });
+$('#addform').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const go = $('#add-go'), mine = ++asked, body = Object.fromEntries(new FormData(e.currentTarget));
+  go.disabled = true; $('#add-err').textContent = ''; if (!found) { go.textContent = 'Looking…'; clear($('#add-found'), h('small', {}, 'This can take up to a minute. Nothing is saved yet.')); }
+  try {
+    if (found) { const r = await api('/api/watchlists', body); $('#addpop').close(); toast(r.msg); return refreshSummary(); }
+    const r = await api('/api/watchlists/preview', body); if (mine !== asked) return;
+    found = true; go.textContent = 'Start watching';
+    clear($('#add-found'), h('div', { class: `bu-row ${r.matched ? 'bu-ok' : 'bu-warn'}` },
+      r.matched ? `${r.matched} of the ${r.seen} it looked at match.` : r.seen ? `None of the ${r.seen} it looked at match. You can change the words, or start anyway and wait for new ones.` : 'It found nothing there. Check the spelling, or start anyway and wait for new ones.'),
+      h('ul', { class: 'found' }, r.items.map(i => h('li', {}, /^https:/.test(i.url || '') ? h('a', { href: i.url }, i.title) : i.title, h('small', {}, `${i.date ? `${i.date} · ` : ''}${i.why}`))),
+        r.skipped.length ? h('li', { class: 'muted' }, 'Left out, for example:') : null, r.skipped.map(i => h('li', { class: 'muted' }, i.title, h('small', {}, i.why)))),
+      h('small', {}, 'It looks again every 6 hours and keeps up to 5 new ones each time. Rights are checked before anything is downloaded.'));
+    $('#add-found').scrollIntoView({ block: 'nearest' });
+  } catch (x) { if (mine === asked) { $('#add-err').textContent = x.message; if (!found) { go.textContent = 'Show me what it finds'; clear($('#add-found')); } if (/"(From|To)"|From" is/.test(x.message)) $('#addform details').open = true; } }
+  if (mine === asked) go.disabled = false;
+});
+async function change(id, what, body = {}) { try { toast((await api(`/api/watchlists/${encodeURIComponent(id)}/${what}`, body)).msg); } catch (e) { toast(e.message); } refreshSummary(); }
+let removing = null;
+function askRemove(w) { removing = w.id; $('#removeh').textContent = `Stop watching “${w.name}”?`; $('#removepop').returnValue = ''; $('#removepop').showModal(); }
+$('#removepop').addEventListener('close', () => { if ($('#removepop').returnValue === 'yes') change(removing, 'remove'); });
 
 // ---------- review ----------
 function reviewCard(it) {
@@ -241,7 +294,7 @@ async function openItem(id) {
   d.hidden = false; d.querySelector('.close').focus();
 }
 function closeItem() { $('#detail').hidden = true; }
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#lookpop').open) closeItem(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) closeItem(); });
 
 // ---------- refresh ----------
 async function refreshSummary() { try { S = await api('/api/summary'); paintSummary(); } catch (e) { toast(`Can't reach burrow-server: ${e.message}`); } }
