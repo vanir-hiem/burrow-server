@@ -1,122 +1,100 @@
-/* Burrow Server dashboard: this page's layout. Colours, skins, buttons, cards, tabs and movement come from burrow-ui (package.json). */
+/* Burrow Server dashboard: this page's layout. Colours, looks, type, parts and movement come from burrow-ui (package.json). */
 *{box-sizing:border-box}
-[hidden]{display:none!important}
-body{font-size:14px;line-height:1.5}
-a{color:var(--bu-accent)}
-a:focus-visible,tr:focus-visible{outline:2px solid var(--bu-accent);outline-offset:2px}
-h2{font-size:18px}h2.bu-title{margin:28px 0 10px}h3{font-size:15px}
-small,.muted{color:var(--bu-muted)}
-.s{min-height:30px;padding:5px 12px;font-size:13px}
-.danger{border-color:var(--bu-bad);color:var(--bu-bad)}
+b{font-weight:700}
+small{font-size:13px}
+.lnk{color:inherit;font-size:13px;text-decoration:underline;text-decoration-color:var(--bu-accent);text-decoration-thickness:2px;text-underline-offset:4px}
 
-/* a solid layer under the bar's colour, because a see-through bar would show the page scrolling beneath it */
-.top{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;padding:10px 24px;border-bottom-width:1px;background:linear-gradient(var(--bu-side),var(--bu-side)),var(--bu-float)}
-.brand{display:flex;gap:10px;align-items:center}.brand h1{font-size:17px;line-height:1.3}.brand small{display:block;font-size:12px}
-.count{min-width:20px;padding:2px 6px;border-radius:99px;background:var(--bu-warn-bg);color:var(--bu-warn);font-size:12px;text-align:center}
-.count.bad{background:var(--bu-bad-bg);color:var(--bu-bad)}
-.running{margin-left:auto;font-size:13px}
-.running:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--bu-accent);margin-right:6px;animation:pulse 1.2s infinite}
-@keyframes pulse{50%{opacity:.3}}
-.bu-calm .running:before{animation:none}
-@media (prefers-reduced-motion:reduce){.running:before{animation:none}}
-#look{margin-left:auto}.running:not([hidden])+#look{margin-left:0}
+/* the bar and the problems stay, the page under them scrolls, and an item opens beside it */
+body{display:flex;flex-direction:column;height:100vh}
+.bu-bar .bu-end{gap:16px}
+.work{flex:1;display:flex;min-height:0}
+main{flex:1;min-width:0;padding:30px 38px 44px;overflow-y:auto;container-type:inline-size}
+main>section{max-width:900px}main>.wide{max-width:1400px}
+#detail{--bu-detail-w:420px}
 
-main{max-width:1180px;margin:0 auto;padding:20px 24px 60px}
-.problems{margin-bottom:16px}.problems b{display:block;color:var(--bu-bad)}
+/* problems: plain lines under the bar, on every page */
+.problems{padding:0 38px}
+.problems p{display:flex;align-items:baseline;gap:12px;margin:0;padding:9px 0;border-bottom:1px solid var(--bu-line)}
+.problems .bu-quiet{margin-left:auto;white-space:nowrap}
 
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
-.stat .n{font-size:28px;font-weight:700;display:block;line-height:1.2}
-.stat.warn{border-color:var(--bu-warn)}.stat.warn .n{color:var(--bu-warn)}
-.stat.bad{border-color:var(--bu-bad)}.stat.bad .n{color:var(--bu-bad)}
-.stat button{margin-top:8px}
+.bu-say a{white-space:nowrap}
+#disk .bu-state{display:flex;align-items:baseline;margin-top:4px;font-size:inherit;white-space:normal}
+.none{margin:0;padding:14px 6px;border-bottom:1px solid var(--bu-line)}
+.scroll{overflow-x:auto}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px;margin-top:26px;padding:0 6px;overflow:hidden}
+.cols>*{position:relative;min-width:0;margin:0;padding:8px 0 18px;border-top:1px solid var(--bu-line)}
+.cols>*::before{content:"";position:absolute;left:-24px;top:0;bottom:0;width:1px;background:var(--bu-line)}
+.cols h2{min-height:38px;align-items:center;padding:0 0 8px}
+.cols .bu-sec:first-child{margin-top:0}
+.runs :is(th,td):not(:last-child){white-space:nowrap}
+.runs :is(th,td):last-child{padding-left:24px}
 
-.upd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.upd>div{flex:1;min-width:220px}.upd a{text-decoration:none}
-.watchlists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:12px}
-.wl{display:flex;flex-direction:column;gap:8px}
-.wl.off{opacity:.6}
-.wl h3{display:flex;gap:8px;align-items:baseline;justify-content:space-between}
-.wl .where{font-size:13px;color:var(--bu-muted);overflow-wrap:anywhere}
-.chips{display:flex;flex-wrap:wrap;gap:4px}
-.tally{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px}
-.wl .foot{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--bu-muted);border-top:1px solid var(--bu-line);padding-top:8px;margin-top:auto}
-.wl .foot button{flex:none}
+/* a watchlist reads like an entry in a register: the same five lines each time */
+#watchlists .bu-row{align-items:start;padding:14px 6px}
+#watchlists .bu-state{margin-top:6px}
+.facts{display:grid;grid-template-columns:72px minmax(0,1fr);gap:3px 12px;align-items:baseline;margin:5px 0 0;font-size:14px}
+.facts dt{color:var(--bu-faint)}
+.facts dd{margin:0;overflow-wrap:anywhere}
+.off :is(b,dd){color:var(--bu-muted)}
 
-.wl .more{display:flex;gap:8px}
-.headline{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:28px 0 10px}.headline h2.bu-title{margin:0}
+/* an item to decide: its picture, what is known, a note, two buttons */
+.intro{max-width:68ch}.intro b{color:var(--bu-ink)}
+.field{display:grid;gap:4px}
+.field>span,.field small{color:var(--bu-muted);font-size:13px}
+.field .bu-field{width:100%}
+.who{max-width:260px;margin-top:20px}
+.cards{margin-top:32px}
+.cards .bu-row{align-items:start;padding:16px 6px}
+.cards .bu-row>.thumb{width:112px;aspect-ratio:4/3;margin-right:18px;background:var(--bu-well)}
+.thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.thumb .broken{visibility:hidden}
+.cards p{margin:6px 0 0;overflow-wrap:anywhere}
+.cards .bu-row>.bu-field{grid-column:2/-1;min-height:32px;margin:10px 0 0;padding:4px 10px}
+.cards .bu-state,#add-err .bu-state{align-items:baseline;white-space:normal}
 
-/* the Add and Remove pop-ups */
-#addpop{width:min(560px,calc(100vw - 32px));max-width:none}#addpop h2,#removepop h2{margin:0 0 12px}
-#addform,#addform .opts{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
-#addform .bu-field{width:100%;min-width:0}
-#addform summary{cursor:pointer;color:var(--bu-accent);font-weight:600}#addform .opts{margin-top:12px}
-#addform label{display:grid;gap:4px;font-weight:600}#addform small{font-weight:400}
-#addform .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-#addpop .err{color:var(--bu-bad)}#addpop .err:empty{display:none}
-#addpop .actions,#removepop .actions{display:flex;justify-content:flex-end;gap:8px}
-#addpop{padding-bottom:0}#addpop .actions{position:sticky;bottom:0;padding:12px 0 20px;background:var(--bu-float)}
-#add-found{display:grid;gap:8px}#add-found:empty{display:none}
-.found{list-style:none;margin:0;padding:0 4px;max-height:220px;overflow-y:auto;font-size:13px}
-.found li{padding:5px 0;border-bottom:1px solid var(--bu-line);overflow-wrap:anywhere}.found small{display:block}
+.filters{display:grid;grid-template-columns:minmax(180px,1fr) auto auto auto;gap:8px;margin:20px 0 10px}
+.items td:not(:nth-child(5),:first-child,.none){white-space:nowrap}
+.pager{margin-top:14px;padding:0 6px}
+.pager>:first-child{margin-right:auto}
 
-.tablewrap{overflow-x:auto;padding:0}
-table{border-collapse:collapse;width:100%;font-size:13px}
-th{text-align:left;font-weight:600;color:var(--bu-muted);padding:8px 12px;border-bottom:1px solid var(--bu-line);white-space:nowrap}
-td{padding:8px 12px;border-bottom:1px solid var(--bu-line);vertical-align:top}
-tr:last-child td{border-bottom:0}
-table.items tbody tr[tabindex]{cursor:pointer}
-table.items tbody tr[tabindex]:hover{background:var(--bu-sel)}
-td.title{font-weight:600;max-width:360px}
-td.why{color:var(--bu-muted);max-width:320px}
-td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+/* the item detail */
+.about h3{margin:22px 0 8px;font:700 15px/1.3 var(--bu-font)}
+.about .states{display:flex;flex-wrap:wrap;gap:4px 18px;margin-bottom:8px}
+.about dd{overflow-wrap:anywhere}
+.about .desc{margin:0;padding-top:14px;border-top:1px solid var(--bu-line);color:var(--bu-muted);font:14px/1.5 var(--bu-read);white-space:pre-wrap;overflow-wrap:anywhere}
+.about .bu-row :is(b,small){overflow-wrap:anywhere}
+.about .bu-row .bu-state{display:flex}
+.about .history{margin:0;font-size:13px}
+.history dt{white-space:nowrap}
 
-/* words that only inform. Not bu-chip: that is for things you can press, and the wave would follow it */
-.badge,.chip{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--bu-sel);color:var(--bu-ink)}
-.badge{font-weight:600;white-space:nowrap}
-.b-stored,.b-open,.b-cleared{background:var(--bu-ok-bg);color:var(--bu-ok)}
-.b-not-stated,.b-stated{background:var(--bu-warn-bg);color:var(--bu-warn)}
-.b-failed,.b-restricted,.b-withdrawn,.chip.not{background:var(--bu-bad-bg);color:var(--bu-bad)}
-.b-skipped{background:var(--bu-well);color:var(--bu-muted)}
+/* the pop-ups. Adding: what you ask on the left, what it finds on the right */
+.bu-pop>.bu-opt{margin-top:12px}
+#addpop{width:min(860px,calc(100vw - 40px));max-width:none;padding-bottom:0}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px;margin-top:8px}
+.form{display:grid;gap:12px;align-content:start}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.more .bu-head{width:auto;padding:4px 0;color:var(--bu-muted);font-weight:400}
+.more .bu-body>*{padding:0}.more .bu-body .form{padding-top:8px}
+#add-found{margin-left:-24px;padding-left:24px;border-left:1px solid var(--bu-line)}
+#add-found p{margin:14px 0 0}#add-found p:first-child{margin-top:0}
+#add-found .bu-rows{margin-top:10px}
+#add-found .bu-row{padding:6px 0;overflow-wrap:anywhere}
+#addpop .bu-acts{position:sticky;bottom:0;padding:12px 0 20px;background:var(--bu-float)}
 
-.intro{max-width:780px}
-.who{display:inline-flex;gap:8px;align-items:center;margin:4px 0 14px;font-weight:600}
-.cards{display:grid;gap:12px}
-.card{display:grid;grid-template-columns:160px minmax(0,1fr);gap:16px}
-.card .thumb{width:160px;aspect-ratio:4/3;object-fit:cover;border-radius:6px;background:var(--bu-well)}
-.card .thumb.broken{visibility:hidden}
-.card h3{margin-bottom:4px}
-.card .meta{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--bu-muted);margin-bottom:6px;align-items:center}
-.card .rights{font-size:13px;margin:8px 0}
-.card textarea{width:100%;min-height:38px;resize:vertical;margin:6px 0}
-.card .actions{display:flex;margin-top:6px;gap:8px;flex-wrap:wrap}
-.card .err{color:var(--bu-bad);font-size:13px}
-.empty{padding:28px;text-align:center;color:var(--bu-muted);border-style:dashed}
-
-.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-.filters input{flex:1;min-width:220px}
-.pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:10px;font-size:13px;color:var(--bu-muted)}
-
-.detail{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);z-index:10;background:var(--bu-float);border-left:1px solid var(--bu-line);box-shadow:-12px 0 32px rgba(0,0,0,.25);overflow-y:auto;padding:20px 22px}
-.detail h2:first-of-type{margin:0 90px 6px 0}
-.detail .close{position:absolute;top:14px;right:14px}
-.detail dl{display:grid;grid-template-columns:120px 1fr;gap:6px 12px;font-size:13px;margin:12px 0}
-.detail dt{color:var(--bu-muted)}
-.detail dd{margin:0;overflow-wrap:anywhere}
-.detail .desc{white-space:pre-wrap;font-size:13px;max-height:180px;overflow:auto}
-.detail code{font-size:12px;overflow-wrap:anywhere}
-.history{list-style:none;padding:0;margin:0;font-size:13px;border-left:2px solid var(--bu-line)}
-.history li{padding:4px 0 4px 12px}
-.history time{color:var(--bu-muted);margin-right:6px}
-
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:20;font-weight:600}
-
-/* the Look pop-up */
-#lookpop{width:340px}#lookpop h2{margin:0}
-#lookpop :is(label,.line){display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px;margin-top:10px}
-#lookpop form{display:flex;justify-content:flex-end;margin-top:16px}
-#colours{display:flex;gap:6px}
-#colours button{width:26px;height:26px;padding:0;border-radius:50%;border:2px solid var(--bu-line);cursor:pointer}
-#colours [aria-pressed=true]{box-shadow:0 0 0 2px var(--bu-ink)}
-#colours button:focus-visible{outline:2px solid var(--bu-accent);outline-offset:4px}
-html.ink #bu-ring :is(.r0,.r1){opacity:.8}html.ink #bu-ring .r2{stroke-width:3} /* a black wave: dark line, white tip */
-
-@media (max-width:640px){.card{grid-template-columns:1fr}.card .thumb{width:100%}.top{padding:10px 12px}main{padding:16px 12px 48px}.tabs{order:1;width:100%;overflow-x:auto;scrollbar-width:none}.tabs .bu-tab{flex:1 0 auto;padding:6px 8px;font-size:13px}}
+@container (max-width:1240px){.cols{grid-template-columns:minmax(0,1fr)}}
+@container (max-width:860px){.items :is(th,td:not(.none)):nth-child(5){display:none}}
+@container (max-width:620px){
+  .cards .bu-row>.thumb{display:none}
+  .cards .bu-row>.bu-acts{margin-top:8px}
+  .filters{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.filters input{grid-column:1/-1}
+  .items td:first-child{min-width:150px}
+  .items :is(th,td:not(.none)):nth-child(2){display:none}
+}
+@media (max-width:760px){
+  /* on a phone the whole page scrolls, or the problems would leave no room for it */
+  body{height:auto}
+  main{padding:20px 18px 44px;overflow:visible}
+  .problems{padding:0 18px}.problems p{display:grid;grid-template-columns:auto 1fr;gap:0 12px}.problems .bu-quiet{grid-column:2;margin:0}
+  .two{grid-template-columns:minmax(0,1fr)}
+  #add-found{margin:14px 0 0;padding:0;border:0}
+}

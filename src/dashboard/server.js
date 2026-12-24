@@ -31,8 +31,10 @@ const watchlists = require('../watchlists');
 const VERSION = require('../../package.json').version;
 
 const PUBLIC = path.join(__dirname, 'public');
-const SHARED = { 'burrow-ui.css': require.resolve('burrow-ui/burrow-ui.css'), 'burrow-ui.js': require.resolve('burrow-ui/burrow-ui.js') }; // the shared look, from its package
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
+// The shared look, from its package: these files and no others.
+const SHARED = Object.fromEntries(['burrow-ui.css', 'burrow-ui.js', 'fonts/atkinson-400.woff2', 'fonts/atkinson-700.woff2', 'fonts/literata.woff2', 'fonts/literata-italic.woff2']
+  .map(f => [f, require.resolve(`burrow-ui/${f}`)]));
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const CSP = "default-src 'self'; img-src 'self' https://archive.org https://*.archive.org https://i.ytimg.com https://*.ytimg.com https://tile.loc.gov https://upload.wikimedia.org; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 const SECURITY_HEADERS = { 'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', 'Cache-Control': 'no-store' };
 
@@ -43,15 +45,16 @@ function nextDue(ctx, w) {
 
 function summary(ctx) {
   const root = archiveRoot(ctx), free = freeBytes(fs.existsSync(root) ? root : ctx.dir);
-  const counts = ctx.catalog.counts();
-  const failed = Object.values(counts).reduce((a, c) => a + (c.failed || 0), 0);
+  const counts = ctx.catalog.counts(), all = {}; // all: how many of each status, also from watchlists that were removed
+  for (const c of Object.values(counts)) for (const [status, n] of Object.entries(c)) all[status] = (all[status] || 0) + n;
   return {
     name: path.basename(ctx.dir), // never the full path: it can contain a user name
     contact: ctx.config.get().contact ? 'set' : 'missing',
     size: ctx.catalog.size(), freeBytes: free, minFreeGB: ctx.config.get().minFreeGB,
-    problems: ctx.notify.getProblems().map(p => ({ title: p.title, message: p.message, since: p.since })),
+    problems: ctx.notify.getProblems().map(p => ({ key: p.key, title: p.title, message: p.message, since: p.since })),
     running: ctx.lock?.busy || null,
-    review: ctx.catalog.reviewCount(), failed,
+    review: ctx.catalog.reviewCount(), failed: all.failed || 0,
+    items: { total: Object.values(all).reduce((a, n) => a + n, 0), stored: all.stored || 0 },
     fixity: ctx.store.get('fixity.last') || null, fixityEveryDays: ctx.config.get().fixityEveryDays,
     watchlists: (ctx.config.get().watchlists || []).map(withDefaults).map(w => ({
       id: w.id, name: w.name || w.id, enabled: w.enabled, type: w.source.type,
@@ -172,10 +175,11 @@ function createDashboard(ctx, { host = '127.0.0.1', port = 8420, allowHosts = []
       }
       return send(res, 404, { ok: false, msg: 'Not found' });
     }
-    // Static files: only names in public/ and the two shared ones, no paths.
-    const name = u.pathname === '/' ? 'index.html' : parts.length === 1 ? parts[0] : null;
-    if (!name || !/^[\w.-]+$/.test(name) || !TYPES[path.extname(name)]) return send(res, 404, 'Not found', { 'Content-Type': 'text/plain' });
-    const file = SHARED[name] || path.join(PUBLIC, name);
+    // Static files: only names in public/, no paths, and the shared ones by their exact address.
+    const shared = Object.hasOwn(SHARED, u.pathname.slice(1)) && u.pathname.slice(1);
+    const name = shared || (u.pathname === '/' ? 'index.html' : parts.length === 1 && /^[\w.-]+$/.test(parts[0]) ? parts[0] : null);
+    if (!name || !TYPES[path.extname(name)]) return send(res, 404, 'Not found', { 'Content-Type': 'text/plain' });
+    const file = shared ? SHARED[shared] : path.join(PUBLIC, name);
     if (!fs.existsSync(file)) return send(res, 404, 'Not found', { 'Content-Type': 'text/plain' });
     let body = fs.readFileSync(file);
     if (name === 'index.html') body = Buffer.from(body.toString('utf8').replace('__TOKEN__', token));

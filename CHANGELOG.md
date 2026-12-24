@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.0 (2026-12-24): the new Burrow look
+- **The overview opens with a sentence** in place of the five tiles: how many files are kept, how many items need a rights review and how many downloads failed. The last two are links. Free space and the last fixity check stand under it.
+- Watchlists, runs, reviews and failed downloads are rows with a line between them, no boxes or pills. A state is a mark with a shape of its own (round, triangle, diamond, ring) and words. Two new typefaces, served by the dashboard itself.
+- **An item opens beside the list** and stays open while you search, as long as it is still listed. Press its row again, Close or Esc to close it. Rows under Rights review and Failed open it too.
+- **Add a watchlist** has what you ask on the left and what it finds on the right.
+- **Settings**: Look (Burrow and Daylight are new), the thread's colour, No movement and Magnetic pull. The outline and its wave are gone.
+- A browser that has a look saved keeps its look, its colour and its magnetic pull. One where nothing was ever chosen now opens in Burrow, with the pull off. Cyan (the old default) and Black now mean the look's own colour.
+
 ## 0.11.0 (2026-12-23): settings for the look
 - **Settings** (top right, it was called Look): the skin, the outline, its wave animation and colour, and the magnetic pull.
 - The outline and its wave are separate now: turn off Wave animation to keep a still outline.
