@@ -13,6 +13,6 @@
   "license": "MIT",
   "dependencies": {
     "burrow-core": "github:vanir-hiem/burrow-core#v1.2.0",
-    "burrow-ui": "github:vanir-hiem/burrow-ui#7e79b59217e48a1a768e3542a93a66d359beba06"
+    "burrow-ui": "github:vanir-hiem/burrow-ui#v1.0.0"
   }
 }
