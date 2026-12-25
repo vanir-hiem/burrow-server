@@ -54,6 +54,18 @@ test('dashboard: the page and everything it loads are served, the shared look in
   assert.ok(!/ style="/.test(html), 'the Content-Security-Policy would drop inline styles');
 });
 
+test('dashboard: the fonts the look asks for are served, and nothing else from that folder', async (t) => {
+  const { url } = await setup(t);
+  const css = await (await fetch(url + 'burrow-ui.css')).text();
+  const fonts = [...css.matchAll(/url\((fonts\/[^)]+)\)/g)].map(m => m[1]);
+  assert.equal(fonts.length, 4);
+  for (const f of fonts) { const r = await fetch(url + f); assert.equal(r.status, 200, f); assert.equal(r.headers.get('content-type'), 'font/woff2'); }
+  // fetch would tidy these paths up first, so ask with Node's http module
+  const { hostname, port } = new URL(url);
+  const ask = (p) => new Promise((resolve, reject) => { require('http').get({ hostname, port, path: p }, (res) => { res.resume(); resolve(res.statusCode); }).on('error', reject); });
+  for (const p of ['/fonts/../../package.json', '/fonts/..%2f..%2fpackage.json', '/fonts/%2e%2e/check.js', '/fonts/LICENSE-literata.txt', '/fonts/style.css', '/fonts', '/check.js']) assert.equal(await ask(p), 404, p);
+});
+
 test('dashboard: summary never shows the full data path', async (t) => {
   const { origin, ctx } = await setup(t);
   const s = await (await fetch(`${origin}/api/summary`)).json();
@@ -61,6 +73,7 @@ test('dashboard: summary never shows the full data path', async (t) => {
   assert.ok(!JSON.stringify(s).includes(os.tmpdir().replace(/\\/g, '\\\\')), 'no absolute paths');
   assert.equal(s.watchlists[0].name, 'Dallas films');
   assert.equal(s.review, 3, 'three kept items have no rights statement');
+  assert.deepEqual(s.items, { total: 4, stored: 3 }, 'every item on record, for the sentence on Items');
 });
 
 test('dashboard: rejects other hosts, other sites, and changes without the token', async (t) => {

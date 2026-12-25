@@ -100,11 +100,11 @@ file with both kinds of watchlist is in [examples/settings.example.json](example
 
 ![Dashboard: overview](docs/screenshots/dashboard-overview.png)
 
-- **Overview**: storage, free space, problems, each watchlist with its keywords, what it has kept and when it runs next, with **Run now**, **Pause** and **Remove**. **Add a watchlist** shows what it would find first, and saves nothing until you say so.
+- **Overview**: opens with a sentence that says how things stand (files kept, reviews waiting, failed downloads), then problems, each watchlist with its keywords, what it has kept and when it runs next, with **Run now**, **Pause** and **Remove**. **Add a watchlist** shows what it would find first, and saves nothing until you say so.
 - **Rights review**: everything kept, or about to be, whose source gives no rights statement, or one a person should read. A reviewer clears it ("rights are fine: keep") or withdraws it, with their name and a note. The decision goes in the catalogue's history and in the item's `item.json`. A withdrawn item is never downloaded; files already on disk are never deleted by the program.
 - **Items**: search and filter everything the archive has seen, including what it skipped and why. Each item opens to its record, files with checksums and verification, and full history.
 - **Failed**: downloads that failed three times, with **Retry**.
-- **Settings** (top right): nine skins, the outline with its wave and colour, and the magnetic pull, each with a switch. It opens in Glass. The choice stays in that browser; nothing on the server changes.
+- **Settings** (top right): eleven looks, the colour of the line that marks where you are, no movement, and the magnetic pull. A new browser opens in Burrow. The choice stays in that browser; nothing on the server changes.
 
 ![Dashboard: rights review](docs/screenshots/dashboard-review.png)
 

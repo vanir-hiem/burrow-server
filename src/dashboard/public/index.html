@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-bu-skin="glass">
+<html lang="en" data-bu-skin="burrow">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,44 +10,49 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 </head>
 <body>
-<header class="top bu-bar">
-  <div class="brand"><img src="icon.svg" alt="" width="28" height="28"><div><h1 class="bu-title">Burrow Server</h1><small id="archive-name">archive</small></div></div>
-  <nav class="tabs bu-tabs" role="tablist" aria-label="Sections">
+<header class="bu-bar">
+  <h1 class="bu-title">Burrow Server<small id="archive-name">archive</small></h1>
+  <nav class="bu-tabs" data-bu-nav role="tablist" aria-label="Sections">
     <button class="bu-tab" role="tab" data-tab="overview" aria-selected="true">Overview</button>
-    <button class="bu-tab" role="tab" data-tab="review">Rights review <span class="count" id="n-review" hidden></span></button>
+    <button class="bu-tab" role="tab" data-tab="review">Rights review<b id="n-review" hidden></b></button>
     <button class="bu-tab" role="tab" data-tab="items">Items</button>
-    <button class="bu-tab" role="tab" data-tab="failed">Failed <span class="count bad" id="n-failed" hidden></span></button>
+    <button class="bu-tab" role="tab" data-tab="failed">Failed<b id="n-failed" hidden></b></button>
   </nav>
-  <div class="running" id="running" hidden></div>
-  <button class="bu-btn2 s" id="look" type="button">Settings</button>
+  <div class="bu-end"><span class="bu-state" data-s="run" id="running" role="status" hidden></span><button class="bu-btn3" id="look" type="button">Settings</button></div>
 </header>
+<div id="problems" class="problems" role="region" aria-label="Problems"></div>
 
+<div class="work">
 <main>
-  <div id="problems" class="problems bu-msg bu-bad" hidden></div>
-
-  <section id="tab-overview" class="bu-page" role="tabpanel">
-    <div class="stats" id="stats"></div>
-    <div class="headline"><h2 class="bu-title">Watchlists</h2><button class="bu-btn s" id="add" type="button">Add a watchlist</button></div>
-    <div class="watchlists" id="watchlists"></div>
-    <h2 class="bu-title">Recent runs</h2>
-    <div class="bu-card tablewrap" data-bu-still><table class="runs"><thead><tr><th>Watchlist</th><th>Finished</th><th class="num">Seen</th><th class="num">New</th><th class="num">Matched</th><th class="num">Stored</th><th class="num">Failed</th><th>Note</th></tr></thead><tbody id="runs"></tbody></table></div>
-    <h2 class="bu-title">Updates</h2>
-    <div id="updates"></div>
+  <section id="tab-overview" class="bu-page wide" role="tabpanel">
+    <h2 class="bu-say" id="say"></h2>
+    <p class="bu-quiet" id="disk"></p>
+    <div class="cols">
+      <div class="bu-sec"><h2>Watchlists <span class="bu-end"><button class="bu-btn" id="add" type="button">Add a watchlist</button></span></h2>
+        <div class="bu-rows" id="watchlists"></div></div>
+      <div>
+        <div class="bu-sec"><h2>Recent runs</h2>
+          <div class="scroll" id="runs-box"><table class="bu-table runs"><thead><tr><th>Watchlist</th><th>Finished</th><th data-num>Seen</th><th data-num>New</th><th data-num>Matched</th><th data-num>Stored</th><th data-num>Failed</th><th>Note</th></tr></thead><tbody id="runs"></tbody></table></div>
+          <div class="bu-rows" id="no-runs"><p class="bu-quiet none">No runs yet.</p></div></div>
+        <div class="bu-sec"><h2>Updates</h2>
+          <div class="bu-rows" id="updates"></div></div>
+      </div>
+    </div>
   </section>
 
   <section id="tab-review" class="bu-page" role="tabpanel" hidden>
-    <div class="intro">
-      <p>These items were kept, or are about to be, but their source gives <b>no rights statement</b> or one a person should read.
+    <h2 class="bu-say" id="review-say"></h2>
+    <p class="bu-quiet intro">These items were kept, or are about to be, but their source gives <b>no rights statement</b> or one a person should read.
       Clear the ones your organisation may keep; withdraw the rest. A withdrawn item is never downloaded, and nothing is deleted:
       files already on disk stay until a person removes them. Every decision is recorded with your name.</p>
-      <label class="who">Reviewing as <input class="bu-field" id="reviewer" autocomplete="name" maxlength="60" placeholder="your name or initials"></label>
-    </div>
-    <div id="review-list" class="cards"></div>
+    <label class="field who"><span>Reviewing as</span><input class="bu-field" id="reviewer" autocomplete="name" maxlength="60" placeholder="your name or initials"></label>
+    <div id="review-list" class="bu-rows cards"></div>
   </section>
 
-  <section id="tab-items" class="bu-page" role="tabpanel" hidden>
+  <section id="tab-items" class="bu-page wide" role="tabpanel" hidden>
+    <h2 class="bu-say" id="items-say"></h2>
     <form class="filters" id="filters" role="search">
-      <input class="bu-field" type="search" name="q" placeholder="Search titles and descriptions" aria-label="Search">
+      <input class="bu-field" type="search" name="q" placeholder="Search titles and descriptions" aria-label="Search titles and descriptions">
       <select class="bu-field" name="watchlist" aria-label="Watchlist"><option value="">All watchlists</option></select>
       <select class="bu-field" name="status" aria-label="Status">
         <option value="">Any status</option><option value="stored">Stored</option><option value="queued">Queued</option>
@@ -58,52 +63,56 @@
         <option value="">Any review</option><option value="pending">Needs review</option><option value="cleared">Cleared</option><option value="withdrawn">Withdrawn</option>
       </select>
     </form>
-    <div class="bu-card tablewrap" data-bu-still><table class="items"><thead><tr><th>Title</th><th>Watchlist</th><th>Status</th><th>Rights</th><th>Why</th><th>Updated</th></tr></thead><tbody id="items"></tbody></table></div>
-    <div class="pager" id="pager"></div>
+    <div class="scroll"><table class="bu-table items"><thead><tr><th>Title</th><th>Watchlist</th><th>Status</th><th>Rights</th><th>Why</th><th>Updated</th></tr></thead><tbody id="items"></tbody></table></div>
+    <div class="bu-acts pager" id="pager"></div>
   </section>
 
   <section id="tab-failed" class="bu-page" role="tabpanel" hidden>
-    <p class="intro">Downloads that failed three times. Nothing partial was kept. Retry puts one back in the queue for its watchlist's next run.</p>
-    <div id="failed-list" class="cards"></div>
+    <h2 class="bu-say" id="failed-say"></h2>
+    <p class="bu-quiet intro">Downloads that failed three times. Nothing partial was kept. Retry puts one back in the queue for its watchlist's next run.</p>
+    <div id="failed-list" class="bu-rows cards"></div>
   </section>
 </main>
+<aside id="detail" class="bu-detail" aria-label="Item details"></aside>
+</div>
 
-<aside id="detail" class="detail" hidden aria-label="Item details"></aside>
-<div id="toast" class="toast bu-msg" role="status" aria-live="polite" hidden></div>
 <dialog class="bu-pop" id="lookpop" aria-labelledby="lookh">
   <h2 class="bu-title" id="lookh">Settings</h2>
-  <small>Kept in this browser only.</small>
-  <label>Skin <select class="bu-field" id="skin"></select></label>
-  <label>Outline on what you point at <input type="checkbox" role="switch" class="bu-switch" id="wave"></label>
-  <label>Wave animation <input type="checkbox" role="switch" class="bu-switch" id="ripple"></label>
-  <label>Magnetic pull <input type="checkbox" role="switch" class="bu-switch" id="magnetic"></label>
-  <div class="line">Outline colour <span id="colours" role="group" aria-label="Outline colour"></span></div>
-  <form method="dialog"><button class="bu-btn">Done</button></form>
+  <p class="bu-quiet">Kept in this browser only.</p>
+  <label class="bu-opt"><span>Look<small>Colours only, the shapes stay</small></span><select class="bu-field" id="skin"></select></label>
+  <div class="bu-opt"><span>The thread's colour<small>The line that marks where you are</small></span><span class="bu-swatches" id="colours" role="group" aria-label="The thread's colour"></span></div>
+  <label class="bu-opt"><span>No movement<small>Everything jumps straight to where it ends up</small></span><input type="checkbox" role="switch" class="bu-switch" id="calm"></label>
+  <label class="bu-opt"><span>Magnetic pull<small>Buttons lean toward the pointer</small></span><input type="checkbox" role="switch" class="bu-switch" id="magnetic"></label>
+  <form method="dialog"><div class="bu-acts"><button class="bu-btn">Done</button></div></form>
 </dialog>
 <dialog class="bu-pop" id="addpop" aria-labelledby="addh">
   <h2 class="bu-title" id="addh">Add a watchlist</h2>
   <form id="addform" autocomplete="off">
-    <label>Where to look <select class="bu-field" name="where"></select><small id="where-help"></small></label>
-    <label><span id="look-label"></span> <input class="bu-field" name="look" maxlength="300" required></label>
-    <label>Keep only what mentions <input class="bu-field" name="include" maxlength="1000" placeholder="dallas, fair park, texa*"><small>Any one of these is enough. Put commas between them; * stands for any ending. Empty keeps everything found.</small></label>
-    <label id="copy-label">What to keep <select class="bu-field" name="copy"></select></label>
-    <details><summary>More options</summary><div class="opts">
-      <label>Leave out what mentions <input class="bu-field" name="exclude" maxlength="1000"></label>
-      <div class="pair"><label>From <input class="bu-field" name="after" maxlength="10" placeholder="any year"></label><label>To <input class="bu-field" name="before" maxlength="10" placeholder="any year"></label></div>
-      <label>Name <input class="bu-field" name="name" maxlength="80" placeholder="made from the words above"></label>
-      <label id="contact-label">Your email <input class="bu-field" type="email" name="contact" maxlength="120"><small>Optional. Sent to the sites it looks at, so they can reach you if something is wrong.</small></label>
-    </div></details>
-    <div class="err" id="add-err" role="alert"></div>
-    <div id="add-found" role="status"></div>
-    <div class="actions"><button class="bu-btn2" type="button" id="add-cancel">Cancel</button><button class="bu-btn" id="add-go">Show me what it finds</button></div>
+    <div class="two">
+      <div class="form">
+        <label class="field"><span>Where to look</span><select class="bu-field" name="where"></select></label>
+        <label class="field"><span id="look-label"></span><input class="bu-field" name="look" maxlength="300" required><small id="where-help"></small></label>
+        <label class="field"><span>Keep only what mentions</span><input class="bu-field" name="include" maxlength="1000" placeholder="dallas, fair park, texa*"><small>Any one of these is enough. Put commas between them; * stands for any ending. Empty keeps everything found.</small></label>
+        <label class="field" id="copy-label"><span>What to keep</span><select class="bu-field" name="copy"></select></label>
+        <div class="more"><button class="bu-head" type="button" id="more" aria-expanded="false">More options</button><div class="bu-body"><div><div class="form">
+          <label class="field"><span>Leave out what mentions</span><input class="bu-field" name="exclude" maxlength="1000"></label>
+          <div class="pair"><label class="field"><span>From</span><input class="bu-field" name="after" maxlength="10" placeholder="any year"></label><label class="field"><span>To</span><input class="bu-field" name="before" maxlength="10" placeholder="any year"></label></div>
+          <label class="field"><span>Name</span><input class="bu-field" name="name" maxlength="80" placeholder="made from the words above"></label>
+          <label class="field" id="contact-label"><span>Your email</span><input class="bu-field" type="email" name="contact" maxlength="120"><small>Optional. Sent to the sites it looks at, so they can reach you if something is wrong.</small></label>
+        </div></div></div></div>
+      </div>
+      <div id="add-found" role="status"></div>
+    </div>
+    <div class="bu-acts"><button class="bu-btn" id="add-go">Show me what it finds</button><button class="bu-btn3" type="button" id="add-cancel">Cancel</button><span id="add-err" role="alert"></span></div>
   </form>
 </dialog>
 <dialog class="bu-pop" id="removepop" aria-labelledby="removeh">
   <h2 class="bu-title" id="removeh"></h2>
-  <p>It stops looking. Everything it already found stays in the archive. To change a watchlist, remove it and add it again.</p>
-  <form method="dialog" class="actions"><button class="bu-btn2" value="no">Cancel</button><button class="bu-btn2 danger" value="yes">Remove</button></form>
+  <p class="bu-quiet">It stops looking. Everything it already found stays in the archive. To change a watchlist, remove it and add it again.</p>
+  <form method="dialog"><div class="bu-acts"><button class="bu-btn" value="yes">Remove</button><button class="bu-btn3" value="no" autofocus>Cancel</button></div></form>
 </dialog>
 <script src="burrow-ui.js"></script>
+<script src="state.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -28,7 +28,8 @@ Running as a server (`Dockerfile`, `compose.yaml`, `deploy/`): CI runs each for 
 Dashboard (`src/dashboard/`):
 - New actions are POST routes in `server.js` behind the existing Host, Origin, token and JSON checks; never add a GET that changes anything.
 - People who use it don't know a terminal: anything they need day to day must work in the dashboard. Watchlists made there go through `src/watchlists.js`, with problems said in their words.
-- The look comes from burrow-ui (pinned in package.json, served as `/burrow-ui.css` and `/burrow-ui.js`): use its `bu-` parts and `--bu-` values, never a colour of your own in `public/style.css`, which is layout only. Things that only inform use `.badge` or `.chip`; `bu-chip` is for things you can press.
+- The look comes from burrow-ui (pinned in package.json; `SHARED` in `server.js` lists the files that are served: css, script and four fonts): use its `bu-` parts and `--bu-` values, never a colour of your own in `public/style.css`, which is layout only. Content is rows and rules, never boxes; a state is a `bu-state` mark with words; one filled `bu-btn` on a page. `test/look.test.js` runs the package's checker over our files.
+- `public/state.js` holds what needs no page (the saved look, every sentence with a count), so Node can test it.
 - The page (`public/app.js`) builds every element with `h()` and `textContent`. No `innerHTML` or string-built HTML (a test greps for it). Only https links.
 - Never put absolute paths in API responses (they can contain a user name); the summary shows the data folder's name only.
 - Schema changes go in `MIGRATIONS` in `src/catalog.js`, never by editing an existing step; add a test that opens the previous version.
