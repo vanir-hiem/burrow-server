@@ -342,7 +342,10 @@ clear($('#colours'), Object.entries(COLOURS).map(([c, name]) => {
   const b = h('button', { 'data-c': c, title: name, 'aria-label': name, onclick: () => setLook({ colour: c }) });
   b.style.background = c; return b;
 }));
+clear($('#glassBack'), Object.entries(BurrowUI.BACKS).map(([id, name]) => h('button', { 'data-bu-glass': id, title: name, 'aria-label': name, onclick: () => setLook({ glassBack: id }) })));
 function paintLook() {
+  BurrowUI.setGlass(look.glassBack, look.glassClear); $('#glass').hidden = look.skin !== 'glass'; $('#glassClear').checked = look.glassClear;
+  for (const b of $('#glassBack').children) b.setAttribute('aria-pressed', String(b.dataset.buGlass === look.glassBack));
   $('#skin').value = BurrowUI.setSkin(look.skin); $('#calm').checked = look.calm; $('#magnetic').checked = look.magnetic;
   for (const b of $('#colours').children) b.setAttribute('aria-pressed', String(b.dataset.c === look.colour));
   BurrowUI.start({ calm: look.calm, magnetic: look.magnetic, colour: look.colour });
@@ -351,7 +354,7 @@ function setLook(change) { Object.assign(look, change); localStorage.setItem('bu
 paintLook();
 $('#look').addEventListener('click', () => $('#lookpop').showModal());
 $('#skin').addEventListener('change', (e) => setLook({ skin: e.target.value }));
-for (const k of ['calm', 'magnetic']) $(`#${k}`).addEventListener('change', (e) => setLook({ [k]: e.target.checked }));
+for (const k of ['calm', 'magnetic', 'glassClear']) $(`#${k}`).addEventListener('change', (e) => setLook({ [k]: e.target.checked }));
 
 const savedName = localStorage.getItem('burrow.reviewer'); if (savedName) $('#reviewer').value = savedName;
 $('#reviewer').addEventListener('change', () => localStorage.setItem('burrow.reviewer', reviewer()));

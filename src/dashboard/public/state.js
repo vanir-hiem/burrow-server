@@ -4,9 +4,10 @@
   // A choice for this browser only, nothing on the server changes. Before 0.8.0 there was only Glass or not, under burrow.look.
   function savedLook(get) {
     const before = get('burrow.look'), old = before !== null;
-    const look = { skin: old ? (before === 'glass' ? 'glass' : 'paper') : 'burrow', magnetic: old, colour: '', calm: false };
+    const look = { skin: old ? (before === 'glass' ? 'glass' : 'paper') : 'burrow', magnetic: old, colour: '', calm: false, glassBack: 'aurora', glassClear: false };
     try { Object.assign(look, JSON.parse(get('burrow.ui'))); } catch { /* not readable: the usual look */ }
     if (!Object.hasOwn(root.BurrowUI.SKINS, look.skin)) look.skin = 'burrow';
+    if (!Object.hasOwn(root.BurrowUI.BACKS, look.glassBack)) look.glassBack = 'aurora'; // what lies behind Glass
     look.colour = root.BurrowUI.readColour(look.colour);
     return look;
   }

@@ -18,12 +18,12 @@ test('look: our own files use only what burrow-ui has, and nothing from the old 
 
 test('look: settings saved by 0.11.0 come back unchanged', () => {
   const old = { skin: 'sunrise', wave: true, ripple: false, magnetic: true, colour: '#ff4fd8' };
-  assert.deepEqual(saved({ 'burrow.ui': JSON.stringify(old) }), { ...old, calm: false });
+  assert.deepEqual(saved({ 'burrow.ui': JSON.stringify(old) }), { ...old, calm: false, glassBack: 'aurora', glassClear: false });
   assert.equal(saved({ 'burrow.ui': JSON.stringify({ ...old, skin: 'glass', magnetic: false }), 'burrow.look': 'paper' }).skin, 'glass', 'the newer choice wins');
 });
 
 test('look: a fresh browser opens in Burrow with the pull off, an old one keeps Paper or Glass', () => {
-  assert.deepEqual(saved({}), { skin: 'burrow', magnetic: false, colour: '', calm: false });
+  assert.deepEqual(saved({}), { skin: 'burrow', magnetic: false, colour: '', calm: false, glassBack: 'aurora', glassClear: false });
   assert.equal(saved({ 'burrow.look': 'paper' }).skin, 'paper');
   assert.equal(saved({ 'burrow.look': '' }).skin, 'paper', 'Glass switched off in 0.7.0');
   assert.equal(saved({ 'burrow.look': 'glass' }).skin, 'glass');
@@ -34,6 +34,7 @@ test('look: what cannot be read, or is not there any more, does not break the pa
   assert.equal(saved({ 'burrow.ui': '{nonsense' }).skin, 'burrow');
   assert.equal(saved({ 'burrow.ui': 'null' }).skin, 'burrow');
   assert.equal(saved({ 'burrow.ui': '{"skin":"toString"}' }).skin, 'burrow');
+  assert.equal(saved({ 'burrow.ui': '{"glassBack":"toString"}' }).glassBack, 'aurora'); assert.equal(saved({ 'burrow.ui': '{"glassBack":"tide"}' }).glassBack, 'tide');
   for (const colour of ['#3ef0ff', '#000000', 'red', 7]) assert.equal(saved({ 'burrow.ui': JSON.stringify({ colour }) }).colour, '', `${colour}: the look's own`);
 });
 
