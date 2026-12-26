@@ -59,6 +59,10 @@ Function OpenDashboard
 FunctionEnd
 
 Section "Install"
+  ; An update leaves the desktop alone: only a first install adds the icon, so one that was moved or deleted stays that way.
+  StrCpy $R9 "first"
+  IfFileExists "$INSTDIR\${EXE}" 0 +2
+  StrCpy $R9 "update"
   ; An update is started by the running server: give it a moment to answer the page and stop by itself.
   IfSilent 0 +2
   Sleep 3000
@@ -76,6 +80,7 @@ Section "Install"
   CreateShortcut "$SMPROGRAMS\Burrow Server\Burrow Server.lnk" "$INSTDIR\${EXE}" '${RUN} open' "$INSTDIR\icon.ico" 0 SW_SHOWMINIMIZED
   CreateShortcut "$SMPROGRAMS\Burrow Server\Burrow Server commands.lnk" "$SYSDIR\cmd.exe" '/k burrow-server.cmd help' "$INSTDIR\icon.ico"
   CreateShortcut "$SMPROGRAMS\Burrow Server\Uninstall Burrow Server.lnk" "$INSTDIR\Uninstall Burrow Server.exe"
+  StrCmp $R9 "update" +2
   CreateShortcut "$DESKTOP\Burrow Server.lnk" "$INSTDIR\${EXE}" '${RUN} open' "$INSTDIR\icon.ico" 0 SW_SHOWMINIMIZED
   CreateShortcut "$SMSTARTUP\Burrow Server.lnk" "$INSTDIR\${EXE}" '${RUN} start' "$INSTDIR\icon.ico" 0 SW_SHOWMINIMIZED
   WriteRegStr HKCU "Software\BurrowServer" "Archive" "$Archive"
