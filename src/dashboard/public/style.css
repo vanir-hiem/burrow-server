@@ -68,7 +68,7 @@ main>section{max-width:900px}main>.wide{max-width:1400px}
 .history dt{white-space:nowrap}
 
 /* the pop-ups. Adding: what you ask on the left, what it finds on the right */
-.bu-pop>.bu-opt{margin-top:12px}
+:is(.bu-pop,#glass)>.bu-opt{margin-top:12px}
 #addpop{width:min(860px,calc(100vw - 40px));max-width:none;padding-bottom:0}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px;margin-top:8px}
 .form{display:grid;gap:12px;align-content:start}
