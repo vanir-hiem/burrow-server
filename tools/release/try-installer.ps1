@@ -17,6 +17,7 @@ Check (Test-Path "$([Environment]::GetFolderPath('Startup'))\Burrow Server.lnk")
 Check (@(Server).Count -eq 1) 'one server'
 Start-Process "$([Environment]::GetFolderPath('Desktop'))\Burrow Server.lnk"; Start-Sleep 5
 Check (@(Server).Count -eq 1) 'the desktop icon does not start a second one'
+Remove-Item "$([Environment]::GetFolderPath('Desktop'))\Burrow Server.lnk"
 & "$dir\burrow-server.cmd" add-ia texas 'collection:prelinger AND texas' --include texas
 Check ((Get-Content "$archive\settings.json" -Raw) -match 'prelinger') 'the commands reach the same archive'
 
@@ -25,6 +26,7 @@ $token = [regex]::Match((Invoke-WebRequest $url -UseBasicParsing).Content, 'burr
 $r = Invoke-RestMethod "$url/api/update/install" -Method Post -ContentType 'application/json' -Body '{}' -Headers @{ Origin = $url; 'X-Burrow-Token' = $token }
 Check $r.ok "the Update button: $($r.msg)"
 Check (Wait-For { (Health) -and (Server) -and (Server).ProcessId -ne $old } 60) 'the new copy came back by itself'
+Check (-not (Test-Path "$([Environment]::GetFolderPath('Desktop'))\Burrow Server.lnk")) 'the update did not put the desktop icon back'
 Check (Test-Path "$dir\updates\*.exe") 'its installer is still there at first'
 Check (Wait-For { -not (Test-Path "$dir\updates") } 50) 'and is deleted after the start'
 Check ((Get-Content "$archive\settings.json" -Raw) -match 'prelinger') 'the archive is the same'

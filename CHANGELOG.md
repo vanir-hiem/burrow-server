@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.13.1 (2026-12-26): your desktop stays yours
+- **Fixed:** updating the installed Windows copy no longer puts a new icon on your desktop. Only a first install adds one, so an icon you moved or deleted stays that way.
+
 ## 0.13.0 (2026-12-25): colour behind Glass
 - **Glass has colour.** It lies over a gradient you pick: Aurora, Sunset or Tide, in Settings under Look. Kept in that browser only, like the look.
 - **Clear glass** lets more of that colour through.
